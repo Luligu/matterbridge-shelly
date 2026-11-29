@@ -34,6 +34,10 @@ If you like this project and find it useful, please consider giving it a star on
 
 ## [2.8.3] - Dev branch
 
+### Fixed
+
+- [wsClient]: Log the code and message of a WebSocket error response instead of `[object Object]` in the frontend log.
+
 ### Changed
 
 - [package]: Bump `node-ansi-logger` to v.3.3.3.

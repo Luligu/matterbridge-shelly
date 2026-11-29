@@ -497,6 +497,39 @@ describe('ShellyWsClient', () => {
     expect(wsClient.isConnected).toBeFalsy();
   }, 10000);
 
+  test('should log the code and message of an error response', async () => {
+    expect(server).toBeDefined();
+
+    // Await connection to the server
+    const connectPromise = new Promise<WebSocket>((resolve) => {
+      server.once('connection', (ws: WebSocket) => {
+        // Answer the first request with an error response
+        ws.once('message', (message) => {
+          const msg = JSON.parse(message.toString());
+          expect(msg.method).toBe('Shelly.GetStatus');
+          ws.send(JSON.stringify({ src: 'Jest', dst: 'Matterbridge' + msg.id, id: msg.id, error: { code: 404, message: 'No handler for Shelly.GetStatus' } }));
+          resolve(ws);
+        });
+      });
+    });
+
+    wsClient = new WsClient('Jest', 'localhost', 8080);
+    wsClient.log.logLevel = LogLevel.DEBUG;
+    wsClient.start();
+    await connectPromise;
+    // oxfmt-ignore
+    await waiter('WsClient error response timeout', () => { return loggerLogSpy.mock.calls.some((call) => typeof call[1] === 'string' && call[1].includes('error response')); }, true, 5000, 100);
+    expect(loggerLogSpy).toHaveBeenCalledWith(
+      LogLevel.ERROR,
+      `Received ${CYAN}error response${er} from ${hk}Jest${er} host ${zb}localhost${er} port ${CYAN}8080${er}: code ${CYAN}404${er} message ${CYAN}No handler for Shelly.GetStatus${er}`,
+    );
+
+    wsClient.stop();
+    // oxfmt-ignore
+    await waiter('WsClient close isConnected timeout', () => { return !wsClient.isConnected; }, true, 5000, 100);
+    expect(wsClient.isConnected).toBeFalsy();
+  }, 10000);
+
   test('should connect to the server with auth', async () => {
     expect(server).toBeDefined();
 

@@ -412,7 +412,9 @@ export class WsClient extends EventEmitter<WsClientEvent> {
           );
           this.emit('event', response.params.events);
         } else if (response.error && response.id === this.requestId && response.dst === 'Matterbridge' + this.requestId) {
-          this.log.error(`Received ${CYAN}error response${er} from ${hk}${this.id}${er} host ${zb}${this.wsHost}${er} port ${CYAN}${this.wsPort}${er}:${rs}\n`, response);
+          this.log.error(
+            `Received ${CYAN}error response${er} from ${hk}${this.id}${er} host ${zb}${this.wsHost}${er} port ${CYAN}${this.wsPort}${er}: code ${CYAN}${response.error.code}${er} message ${CYAN}${response.error.message}${er}`,
+          );
         } else {
           this.log.debug(`Received ${CYAN}unknown response${db} from ${hk}${this.id}${db} host ${zb}${this.wsHost}${db} port ${CYAN}${this.wsPort}${db}:${rs}\n`, response);
         }
