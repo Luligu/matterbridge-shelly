@@ -220,23 +220,23 @@ describe('Shellies', () => {
   }, 30000);
 
   test('Create a gen 1 shellybulbduo device and send commands', async () => {
-    device = await ShellyDevice.create(shelly, log, '192.168.70.25');
+    device = await ShellyDevice.create(shelly, log, '192.168.68.87');
     expect(device).not.toBeUndefined();
     if (!device) return;
     await shelly.addDevice(device);
 
-    expect(device.host).toBe('192.168.70.25');
-    expect(device.mac).toBe('3494546E58F3');
+    expect(device.host).toBe('192.168.68.87');
+    expect(device.mac).toBe('3494546BA551');
     expect(device.profile).toBe(undefined);
     expect(device.model).toBe('SHBDUO-1');
-    expect(device.id).toBe('shellybulbduo-3494546E58F3');
+    expect(device.id).toBe('shellybulbduo-3494546BA551');
     expect(device.firmware).toBe(firmwareGen1);
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(1);
     expect(device.hasUpdate).toBe(false);
     expect(device.username).toBe('admin');
     expect(device.password).toBe('tango');
-    expect(device.name).toBe('Duo Gen1');
+    expect(device.name).toBe('Duo gen1');
 
     await device.fetchUpdate();
 

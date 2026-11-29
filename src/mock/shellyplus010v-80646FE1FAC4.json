@@ -3,11 +3,11 @@
     "name": "0-10V Dimmer Plus",
     "id": "shellyplus010v-80646fe1fac4",
     "mac": "80646FE1FAC4",
-    "slot": 1,
+    "slot": 0,
     "model": "SNDM-00100WW",
     "gen": 2,
-    "fw_id": "20260311-095859/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143025/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "Plus10V",
     "auth_en": false,
     "auth_domain": null,
@@ -15,7 +15,7 @@
   },
   "settings": {
     "ble": {
-      "enable": false,
+      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -81,7 +81,7 @@
       "device": {
         "name": "0-10V Dimmer Plus",
         "mac": "80646FE1FAC4",
-        "fw_id": "20260311-095859/1.7.5-g9979d16",
+        "fw_id": "20261026-143025/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false,
         "addon_type": null
@@ -108,7 +108,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 29
+      "cfg_rev": 31
     },
     "wifi": {
       "ap": {
@@ -169,8 +169,8 @@
       "output": false,
       "brightness": 53,
       "temperature": {
-        "tC": 74.3,
-        "tF": 165.7
+        "tC": 73.5,
+        "tF": 164.3
       }
     },
     "mqtt": {
@@ -179,37 +179,37 @@
     "sys": {
       "mac": "80646FE1FAC4",
       "restart_required": false,
-      "time": "13:20",
-      "unixtime": 1779362414,
-      "last_sync_ts": 1779361240,
-      "uptime": 3733713,
-      "ram_size": 250948,
-      "ram_free": 128792,
-      "ram_min_free": 106636,
+      "time": "13:35",
+      "unixtime": 1795955739,
+      "last_sync_ts": 1795954647,
+      "uptime": 1194631,
+      "ram_size": 265444,
+      "ram_free": 108548,
+      "ram_min_free": 74664,
       "fs_size": 393216,
       "fs_free": 118784,
-      "cfg_rev": 29,
+      "cfg_rev": 31,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 1,
       "available_updates": {},
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.89",
+      "sta_ip": "192.168.68.74",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -66
+      "rssi": -67
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 29,
+  "cfg_rev": 31,
   "offset": 0,
   "total": 0
 }

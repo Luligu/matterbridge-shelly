@@ -162,7 +162,7 @@ describe('ShellyPlatform', () => {
     // Shelly Gen1
     { id: 'shelly1-34945472A643', host: '192.168.1.240', port: 80, gen: 1 },
     { id: 'shelly1l-E8DB84AAD781', host: '192.168.1.241', port: 80, gen: 1 },
-    { id: 'shellybulbduo-34945479CFA4', host: '192.168.1.154', port: 80, gen: 1 },
+    { id: 'shellybulbduo-3494546BA551', host: '192.168.68.87', port: 80, gen: 1 },
     { id: 'shellybutton1-485519F31EA3', host: '192.168.1.233', port: 80, gen: 1 },
     { id: 'shellycolorbulb-485519EE12A7', host: '192.168.1.155', port: 80, gen: 1 },
     { id: 'shellydimmer2-98CDAC0D01BB', host: '192.168.1.184', port: 80, gen: 1 },

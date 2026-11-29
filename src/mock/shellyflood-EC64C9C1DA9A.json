@@ -54,7 +54,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683"
+      "peer": ""
     },
     "sntp": {
       "server": "time.google.com",
@@ -83,7 +83,7 @@
     "lat": null,
     "lng": null,
     "tzautodetect": true,
-    "tz_utc_offset": 3600,
+    "tz_utc_offset": 7200,
     "tz_dst": false,
     "tz_dst_auto": true,
     "time": "",
@@ -109,8 +109,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.248",
-      "rssi": -48
+      "ip": "192.168.70.14",
+      "rssi": -59
     },
     "cloud": {
       "enabled": true,
@@ -131,17 +131,17 @@
     "is_valid": true,
     "flood": false,
     "tmp": {
-      "value": 22.12,
+      "value": 24.75,
       "units": "C",
-      "tC": 22.12,
-      "tF": 71.82,
+      "tC": 24.75,
+      "tF": 76.55,
       "is_valid": true
     },
     "bat": {
-      "value": 94,
-      "voltage": 2.91
+      "value": 100,
+      "voltage": 2.95
     },
-    "act_reasons": ["button"],
+    "act_reasons": ["button", "poweron"],
     "rain_sensor": false,
     "sensor_error": 0,
     "update": {
@@ -151,9 +151,9 @@
       "old_version": "20230913-112632/v1.14.0-gcb84623"
     },
     "ram_total": 52392,
-    "ram_free": 39364,
+    "ram_free": 35744,
     "fs_size": 233681,
-    "fs_free": 146333,
+    "fs_free": 146584,
     "uptime": 2
   },
   "components": [],

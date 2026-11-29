@@ -6,17 +6,17 @@
     "slot": 1,
     "model": "S3PL-20112EU",
     "gen": 3,
-    "fw_id": "20260311-095905/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150307/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "OutdoorPlugSG3",
     "auth_en": false,
     "auth_domain": null,
-    "matter": true,
-    "provision": "complete"
+    "matter": false,
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -34,7 +34,7 @@
       }
     },
     "matter": {
-      "enable": true
+      "enable": false
     },
     "mqtt": {
       "enable": false,
@@ -87,19 +87,27 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 2500,
       "voltage_limit": 280,
       "autorecover_voltage_errors": false,
       "current_limit": 12,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "sys": {
       "device": {
         "name": "Outdoor PlugS Gen3",
         "mac": "E4B3232D5610",
-        "fw_id": "20260311-095905/1.7.5-g9979d16",
+        "fw_id": "20261109-150307/2.2.0-g7968dca",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -111,19 +119,24 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-25"
+      },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.100:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 19
+      "cfg_rev": 31
     },
     "wifi": {
       "ap": {
@@ -166,14 +179,17 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "e4:b3:23:2d:56:12,p",
+      "flags": ["advertising", "scanning"]
+    },
     "bthome": {},
     "cloud": {
       "connected": true
     },
     "knx": {},
     "matter": {
-      "num_fabrics": 1,
+      "num_fabrics": 0,
       "commissionable": false
     },
     "mqtt": {
@@ -183,66 +199,100 @@
     "switch:0": {
       "id": 0,
       "source": "init",
-      "output": true,
+      "tag": null,
+      "output": false,
       "apower": 0,
-      "voltage": 234.3,
-      "freq": 50,
+      "voltage": 234.9,
+      "freq": 49.9,
       "current": 0,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361740
+        "minute_ts": 1795954740
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361740
+        "minute_ts": 1795954740
+      },
+      "counts": {
+        "on_time": 0,
+        "on_time_rst_ts": 0,
+        "switch_on": 0,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 45.2,
-        "tF": 113.4
+        "tC": 36.2,
+        "tF": 97.1
       }
     },
     "sys": {
       "mac": "E4B3232D5610",
       "restart_required": false,
-      "time": "13:09",
-      "unixtime": 1779361743,
-      "last_sync_ts": 1779360598,
-      "uptime": 5526192,
-      "ram_size": 258192,
-      "ram_free": 63160,
-      "ram_min_free": 22844,
+      "time": "13:19",
+      "unixtime": 1795954743,
+      "last_sync_ts": 1795953492,
+      "uptime": 1290476,
+      "ram_size": 270792,
+      "ram_free": 81844,
+      "ram_min_free": 28516,
       "fs_size": 917504,
-      "fs_free": 454656,
-      "cfg_rev": 19,
+      "fs_free": 417792,
+      "cfg_rev": 31,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 13,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
-      },
+      "available_updates": {},
       "reset_reason": 3,
-      "utc_offset": 7200
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.87",
+      "sta_ip": "192.168.68.58",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -64,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -63,
       "sta_ip6": ["fe80::e6b3:23ff:fe2d:5610", "fd78:cbf8:4939:46e2:e6b3:23ff:fe2d:5610"]
     },
     "ws": {
       "connected": false
     }
   },
-  "components": [],
-  "cfg_rev": 19,
+  "components": [
+    {
+      "key": "lnm:200",
+      "status": {
+        "id": 200,
+        "stats": {
+          "tx_msgs": 0,
+          "rx_msgs": 2362158,
+          "since": 1795182014
+        }
+      },
+      "config": {
+        "id": 200,
+        "addr": "239.255.0.1:3333",
+        "rpc_enable": true,
+        "tx": {
+          "enable": true,
+          "components": []
+        },
+        "rx": {
+          "enable": true
+        }
+      }
+    }
+  ],
+  "cfg_rev": 31,
   "offset": 0,
-  "total": 0
+  "total": 1
 }

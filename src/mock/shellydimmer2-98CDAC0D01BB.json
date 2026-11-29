@@ -62,7 +62,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683"
+      "peer": ""
     },
     "sntp": {
       "server": "time.google.com",
@@ -92,11 +92,11 @@
     "lat": null,
     "lng": null,
     "tzautodetect": true,
-    "tz_utc_offset": 7200,
+    "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "17:40",
-    "unixtime": 1744731605,
+    "time": "13:37",
+    "unixtime": 1795955849,
     "led_status_disable": false,
     "debug_enable": false,
     "allow_cross_origin": false,
@@ -167,8 +167,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.184",
-      "rssi": -56
+      "ip": "192.168.70.26",
+      "rssi": -63
     },
     "cloud": {
       "enabled": true,
@@ -177,9 +177,9 @@
     "mqtt": {
       "connected": false
     },
-    "time": "17:40",
-    "unixtime": 1744731606,
-    "serial": 2681,
+    "time": "13:37",
+    "unixtime": 1795955849,
+    "serial": 26414,
     "has_update": false,
     "mac": "98CDAC0D01BB",
     "cfg_changed_cnt": 0,
@@ -195,7 +195,7 @@
         "timer_duration": 0,
         "timer_remaining": 0,
         "mode": "white",
-        "brightness": 100,
+        "brightness": 1,
         "transition": 0
       }
     ],
@@ -204,7 +204,7 @@
         "power": 0,
         "overpower": 0,
         "is_valid": true,
-        "timestamp": 1744738806,
+        "timestamp": 1795959449,
         "counters": [0, 0, 0],
         "total": 0
       }
@@ -222,8 +222,8 @@
       }
     ],
     "tmp": {
-      "tC": 49.66,
-      "tF": 121.39,
+      "tC": 49.84,
+      "tF": 121.71,
       "is_valid": true
     },
     "calibrated": true,
@@ -244,10 +244,10 @@
       "beta_version": "20231107-164738/v1.14.1-rc1-g0617c15"
     },
     "ram_total": 49672,
-    "ram_free": 36512,
+    "ram_free": 36608,
     "fs_size": 233681,
     "fs_free": 118221,
-    "uptime": 121314
+    "uptime": 1194848
   },
   "components": [],
   "cfg_rev": 0,

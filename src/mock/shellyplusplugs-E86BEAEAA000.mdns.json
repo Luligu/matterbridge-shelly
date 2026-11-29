@@ -28,7 +28,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": "PlugS Plus._http._tcp.local"
+      "data": "Guest room Shelly main plug._http._tcp.local"
     }
   ],
   "authorities": [],
@@ -60,10 +60,10 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.80"
+      "data": "192.168.68.78"
     },
     {
-      "name": "PlugS Plus._http._tcp.local",
+      "name": "Guest room Shelly main plug._http._tcp.local",
       "type": "SRV",
       "ttl": 120,
       "class": "IN",
@@ -72,24 +72,24 @@
         "priority": 0,
         "weight": 0,
         "port": 80,
-        "target": "PlugS-Plus.local"
+        "target": "Guest-room-Shelly-main-plug.local"
       }
     },
     {
-      "name": "PlugS Plus._http._tcp.local",
+      "name": "Guest room Shelly main plug._http._tcp.local",
       "type": "TXT",
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=PlusPlugS", "ver=1.7.5"]
+      "data": ["gen=2", "app=PlusPlugS", "ver=1.7.6"]
     },
     {
-      "name": "PlugS-Plus.local",
+      "name": "Guest-room-Shelly-main-plug.local",
       "type": "A",
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.80"
+      "data": "192.168.68.78"
     }
   ]
 }

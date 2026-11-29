@@ -57,7 +57,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.1.248"
+      "data": "192.168.70.14"
     },
     {
       "name": "shellyflood-EC64C9C1DA9A.local",

@@ -6,23 +6,23 @@
     "slot": 1,
     "model": "S3SH-0A2P4EU",
     "gen": 3,
-    "fw_id": "20260311-095849/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150701/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "S2PMG3Shutter",
-    "auth_en": true,
-    "auth_domain": "shellyshutter-e4b063d64578",
-    "provision": "complete"
+    "auth_en": false,
+    "auth_domain": null,
+    "provision": "complete",
+    "enhanced_security": true
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
     },
     "bthome": {},
     "cloud": {
-      "enable": true,
+      "enable": false,
       "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
     },
     "cover:0": {
@@ -58,7 +58,7 @@
         "holdoff": 1
       },
       "slat": {
-        "enable": false,
+        "enable": true,
         "open_time": 1.5,
         "close_time": 1.5,
         "step": 20,
@@ -106,10 +106,11 @@
       "device": {
         "name": "Shutter",
         "mac": "E4B063D64578",
-        "fw_id": "20260311-095849/1.7.5-g9979d16",
+        "fw_id": "20261109-150701/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
-        "addon_type": null
+        "addon_type": null,
+        "enhanced_security": true
       },
       "location": null,
       "debug": {
@@ -121,25 +122,30 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-24"
+      },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.110:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 18
+      "cfg_rev": 60
     },
     "wifi": {
       "ap": {
         "ssid": "",
-        "is_open": true,
-        "enable": false,
+        "is_open": false,
+        "enable": true,
         "range_extender": {
           "enable": false
         }
@@ -156,7 +162,7 @@
       },
       "sta1": {
         "ssid": "",
-        "is_open": true,
+        "is_open": false,
         "enable": false,
         "ipv4mode": "dhcp",
         "ip": null,
@@ -176,33 +182,36 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "e4:b0:63:d6:45:7a,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
-      "connected": true
+      "connected": false
     },
     "cover:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "state": "stopped",
       "apower": 0,
-      "voltage": 234.9,
+      "voltage": 234.5,
       "current": 0,
       "pf": 0,
       "freq": 50,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779309660
+        "minute_ts": 1795955760
       },
       "temperature": {
-        "tC": 46.9,
-        "tF": 116.4
+        "tC": 53.9,
+        "tF": 129
       },
       "pos_control": false,
-      "last_direction": "close"
+      "last_direction": "open",
+      "slat_pos": 35
     },
     "input:0": {
       "id": 0,
@@ -219,43 +228,68 @@
     "sys": {
       "mac": "E4B063D64578",
       "restart_required": false,
-      "time": "22:41",
-      "unixtime": 1779309693,
-      "last_sync_ts": 1779309197,
-      "uptime": 31886,
-      "ram_size": 263092,
-      "ram_free": 123088,
-      "ram_min_free": 93708,
-      "fs_size": 786432,
-      "fs_free": 319488,
-      "cfg_rev": 18,
+      "time": "13:36",
+      "unixtime": 1795955779,
+      "last_sync_ts": 1795955486,
+      "uptime": 920049,
+      "ram_size": 274896,
+      "ram_free": 96892,
+      "ram_min_free": 55508,
+      "fs_size": 917504,
+      "fs_free": 397312,
+      "cfg_rev": 60,
       "kvs_rev": 0,
-      "schedule_rev": 0,
+      "schedule_rev": 5,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 1,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "available_updates": {},
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.96",
+      "sta_ip": "192.168.68.60",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -50,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -46,
       "sta_ip6": ["fe80::e6b0:63ff:fed6:4578", "fd78:cbf8:4939:46e2:e6b0:63ff:fed6:4578"]
     },
     "ws": {
       "connected": false
     }
   },
-  "components": [],
-  "cfg_rev": 18,
+  "components": [
+    {
+      "key": "lnm:200",
+      "status": {
+        "id": 200,
+        "stats": {
+          "tx_msgs": 0,
+          "rx_msgs": 2697907,
+          "since": 1795035731
+        }
+      },
+      "config": {
+        "id": 200,
+        "addr": "239.255.0.1:3333",
+        "rpc_enable": true,
+        "tx": {
+          "enable": true,
+          "components": ["cover:0", "input:0", "input:1"]
+        },
+        "rx": {
+          "enable": true
+        }
+      }
+    }
+  ],
+  "cfg_rev": 60,
   "offset": 0,
-  "total": 0
+  "total": 1
 }

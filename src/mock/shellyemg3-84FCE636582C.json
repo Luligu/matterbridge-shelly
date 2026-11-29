@@ -3,19 +3,19 @@
     "name": "EM Gen3",
     "id": "shellyemg3-84fce636582c",
     "mac": "84FCE636582C",
-    "slot": 1,
+    "slot": 0,
     "model": "S3EM-002CXCEU",
     "gen": 3,
-    "fw_id": "20260311-095848/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150227/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "EMG3",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -29,16 +29,42 @@
       "id": 0,
       "name": null,
       "reverse": false,
-      "ct_type": "50A"
+      "ct_type": "50A",
+      "alarms": {
+        "voltage": [null, null],
+        "current": [null, null],
+        "power": [null, null]
+      }
     },
     "em1:1": {
       "id": 1,
       "name": null,
       "reverse": false,
-      "ct_type": "50A"
+      "ct_type": "50A",
+      "alarms": {
+        "voltage": [null, null],
+        "current": [null, null],
+        "power": [null, null]
+      }
     },
     "em1data:0": {},
     "em1data:1": {},
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:1": {
+      "id": 1,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
     "mqtt": {
       "enable": false,
       "server": null,
@@ -59,16 +85,23 @@
       "auto_on": false,
       "auto_on_delay": 60,
       "auto_off": false,
-      "auto_off_delay": 60
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "counts": {
+        "enable": true
+      }
     },
     "sys": {
       "device": {
         "name": "EM Gen3",
         "mac": "84FCE636582C",
-        "fw_id": "20260311-095848/1.7.5-g9979d16",
+        "fw_id": "20261109-150227/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": true,
-        "addon_type": null
+        "addon_type": null,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -80,11 +113,16 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "0-90"
+      },
       "rpc_udp": {
         "dst_addr": null,
         "listen_port": null
@@ -92,7 +130,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 83
+      "cfg_rev": 90
     },
     "wifi": {
       "ap": {
@@ -135,24 +173,27 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "84:fc:e6:36:58:2e,p",
+      "flags": ["advertising", "scanning"]
+    },
     "bthome": {},
     "cloud": {
       "connected": true
     },
     "em1:0": {
       "id": 0,
-      "voltage": 234.9,
+      "voltage": 236.2,
       "current": 0.04,
-      "act_power": 4.1,
+      "act_power": 3.4,
       "aprt_power": 9.5,
-      "pf": 0.43,
+      "pf": 0.41,
       "freq": 50,
       "calibration": "factory"
     },
     "em1:1": {
       "id": 1,
-      "voltage": 234.9,
+      "voltage": 236.2,
       "current": 0,
       "act_power": 0,
       "aprt_power": 4.8,
@@ -162,7 +203,7 @@
     },
     "em1data:0": {
       "id": 0,
-      "total_act_energy": 43644.87,
+      "total_act_energy": 52819.49,
       "total_act_ret_energy": 0
     },
     "em1data:1": {
@@ -170,56 +211,70 @@
       "total_act_energy": 1516.76,
       "total_act_ret_energy": 0
     },
+    "infino:0": {
+      "id": 0
+    },
+    "infino:1": {
+      "id": 1
+    },
     "mqtt": {
       "connected": false
     },
     "switch:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "output": false,
+      "counts": {
+        "on_time": 0,
+        "on_time_rst_ts": 0,
+        "switch_on": 0,
+        "switch_on_rst_ts": 0
+      },
       "temperature": {
-        "tC": 53,
-        "tF": 127.3
+        "tC": 53.6,
+        "tF": 128.5
       }
     },
     "sys": {
       "mac": "84FCE636582C",
       "restart_required": false,
-      "time": "13:14",
-      "unixtime": 1779362064,
-      "last_sync_ts": 1779362057,
-      "uptime": 3630462,
-      "ram_size": 265484,
-      "ram_free": 84544,
-      "ram_min_free": 57004,
+      "time": "13:37",
+      "unixtime": 1795955870,
+      "last_sync_ts": 1795954242,
+      "uptime": 1201665,
+      "ram_size": 277868,
+      "ram_free": 100872,
+      "ram_min_free": 59860,
       "fs_size": 786432,
-      "fs_free": 311296,
-      "cfg_rev": 83,
+      "fs_free": 253952,
+      "cfg_rev": 90,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 156,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "btrelay_rev": 157,
+      "available_updates": {},
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.68.81",
       "status": "got ip",
       "ssid": "",
-      "bssid": "20:23:51:59:e7:ac",
-      "rssi": -55
+      "channel": 5,
+      "rssi": -55,
+      "bssid": "20:23:51:59:e7:ac"
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 83,
+  "cfg_rev": 90,
   "offset": 0,
   "total": 0
 }

@@ -48,7 +48,7 @@ describe('Shelly pro devices test', () => {
   let device: ShellyDevice | undefined;
   let id: string;
 
-  const firmwareGen2 = '1.7.5-g9979d16';
+  const firmwareGen2 = '2.2.0-g7968dca';
 
   beforeAll(() => {
     //
@@ -356,7 +356,7 @@ describe('Shelly pro devices test', () => {
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe(undefined);
-    expect(device.name).toBe('Breaker box PRO-EM50 I');
+    expect(device.name).toBe('Storage room Breaker I');
     expect(device.hasUpdate).toBe(false);
     expect(device.lastseen).not.toBe(0);
     expect(device.online).toBe(true);
@@ -400,7 +400,7 @@ describe('Shelly pro devices test', () => {
     expect(device.model).toBe('SPEM-003CEBEU');
     expect(device.mac).toBe('A0DD6CA0C27C');
     expect(device.id).toBe(id.replace('.monophase', ''));
-    expect(device.firmware).toBe(firmwareGen2);
+    expect(device.firmware).toBe('2.2.1-gffa2ea1');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe('monophase');
@@ -471,7 +471,7 @@ describe('Shelly pro devices test', () => {
     expect(device.model).toBe('SPEM-003CEBEU');
     expect(device.mac).toBe('A0DD6CA0C27C');
     expect(device.id).toBe(id.replace('.triphase', ''));
-    expect(device.firmware).toBe(firmwareGen2);
+    expect(device.firmware).toBe('2.2.1-gffa2ea1');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe('triphase');

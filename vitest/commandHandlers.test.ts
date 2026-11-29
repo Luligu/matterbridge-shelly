@@ -170,7 +170,7 @@ describe('ShellyPlatform', () => {
   });
 
   it('should apply the SHBDUO-1 color temperature range for a gen 1 light component', async () => {
-    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellybulbduo-34945479CFA4.json'));
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellybulbduo-3494546BA551.json'));
     expect(device).not.toBeUndefined();
     if (!device) return;
     expect(device.model).toBe('SHBDUO-1');

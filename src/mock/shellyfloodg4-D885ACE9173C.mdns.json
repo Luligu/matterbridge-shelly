@@ -57,7 +57,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": ["gen=4", "app=FloodSensorG4", "ver=1.8.99-floodsg4prod0"]
+      "data": ["gen=4", "app=FloodSensorG4", "ver=2.0.3"]
     },
     {
       "name": "_services._dns-sd._udp.local",

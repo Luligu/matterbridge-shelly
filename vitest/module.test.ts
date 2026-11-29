@@ -523,16 +523,16 @@ describe('ShellyPlatform', () => {
 
   it.each([
     { file: 'shelly1-34945472A643.json', build: '20230913-112003', version: 'v1.14.0-gcb84623' },
-    { file: 'shellyplus1pm-441793D69718.json', build: '20260311-095847', version: '1.7.5-g9979d16' },
+    { file: 'shellyplus1pm-441793D69718.json', build: '20261026-143025', version: '1.7.6-g01e9e18' },
     { file: 'shelly0110dimg3-34B7DA902E24.json', build: '20240807-142723', version: '1.4.2-beta1-g84969a6' },
-    { file: 'shelly1g4-A085E3BCA4C8.json', build: '20260311-095901', version: '1.7.5-g9979d16' },
-    { file: 'shelly1g4-A085E3BCA4C8.json', build: '', version: '1.7.5-g9979d16' },
+    { file: 'shelly1g4-A085E3BCA4C8.json', build: '20261109-150521', version: '2.2.0-g7968dca' },
+    { file: 'shelly1g4-A085E3BCA4C8.json', build: '', version: '2.2.0-g7968dca' },
   ])('should report firmware build and software version for $file (build: $build)', async ({ file, build, version }) => {
     const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', file));
     expect(device).toBeDefined();
     if (!device) return;
     try {
-      expect(device.firmwareBuild).toBe(file.startsWith('shelly1g4') ? '20260311-095901' : build);
+      expect(device.firmwareBuild).toBe(file.startsWith('shelly1g4') ? '20261109-150521' : build);
       expect(device.firmware).toBe(version);
       device.firmwareBuild = build;
       device.name = `${device.name} firmware build ${build || 'fallback'}`;
@@ -1127,11 +1127,11 @@ describe('ShellyPlatform', () => {
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(100);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(100);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
-    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, state: true, brightness: 50, rgb: [255, 111, 128] } });
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, state: true, brightness: 60, rgb: [255, 111, 128] } });
     // oxfmt-ignore
-    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 249 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 254, true, 5000, 10);
+    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 152 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 249 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 254, true, 5000, 10);
     expect(rgbEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
-    expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(127);
+    expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(152);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(254);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);

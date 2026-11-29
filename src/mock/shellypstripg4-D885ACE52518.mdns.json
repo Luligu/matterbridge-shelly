@@ -28,7 +28,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": "Power Strip Gen4._shelly._tcp.local"
+      "data": "Living room Power strip sx._shelly._tcp.local"
     }
   ],
   "authorities": [],
@@ -52,7 +52,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=4", "app=PowerStrip", "ver=1.7.99-powerstripg4prod1"]
+      "data": ["gen=4", "app=PowerStrip", "ver=2.2.0"]
     },
     {
       "name": "ShellyPStripG4-D885ACE52518.local",
@@ -60,10 +60,10 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.93"
+      "data": "192.168.68.57"
     },
     {
-      "name": "Power Strip Gen4._shelly._tcp.local",
+      "name": "Living room Power strip sx._shelly._tcp.local",
       "type": "SRV",
       "ttl": 120,
       "class": "IN",
@@ -72,24 +72,24 @@
         "priority": 0,
         "weight": 0,
         "port": 80,
-        "target": "Power-Strip-Gen4.local"
+        "target": "Living-room-Power-strip-sx.local"
       }
     },
     {
-      "name": "Power Strip Gen4._shelly._tcp.local",
+      "name": "Living room Power strip sx._shelly._tcp.local",
       "type": "TXT",
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=4", "app=PowerStrip", "ver=1.7.99-powerstripg4prod1"]
+      "data": ["gen=4", "app=PowerStrip", "ver=2.2.0"]
     },
     {
-      "name": "Power-Strip-Gen4.local",
+      "name": "Living-room-Power-strip-sx.local",
       "type": "A",
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.93"
+      "data": "192.168.68.57"
     }
   ]
 }

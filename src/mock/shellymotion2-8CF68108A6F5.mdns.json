@@ -20,10 +20,10 @@
       "ttl": 300,
       "class": "IN",
       "flush": true,
-      "data": "192.168.1.246"
+      "data": "192.168.70.17"
     },
     {
-      "name": "246.1.168.192.in-addr.arpa",
+      "name": "17.70.168.192.in-addr.arpa",
       "type": "PTR",
       "ttl": 300,
       "class": "IN",

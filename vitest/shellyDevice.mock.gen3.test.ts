@@ -48,7 +48,7 @@ describe('Shelly gen 3 devices test', () => {
   let device: ShellyDevice | undefined;
   let id: string;
 
-  const firmwareGen3 = '1.7.5-g9979d16';
+  const firmwareGen3 = '2.2.0-g7968dca';
 
   beforeAll(() => {
     //
@@ -82,7 +82,7 @@ describe('Shelly gen 3 devices test', () => {
     expect(device.model).toBe('S3SN-0U12A');
     expect(device.mac).toBe('3030F9EC8468');
     expect(device.id).toBe(id);
-    expect(device.firmware).toBe(firmwareGen3);
+    expect(device.firmware).toBe('2.0.3-g4601943');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(3);
     expect(device.profile).toBe(undefined);
@@ -93,13 +93,14 @@ describe('Shelly gen 3 devices test', () => {
     expect(device.cached).toBe(false);
     expect(device.sleepMode).toBe(true);
 
-    expect(device.components.length).toBe(12);
-    expect(device.getComponentNames()).toStrictEqual(['Ble', 'Cloud', 'Devicepower', 'Humidity', 'MQTT', 'Sys', 'Sntp', 'Temperature', 'WiFi', 'Ws']);
+    expect(device.components.length).toBe(13);
+    expect(device.getComponentNames()).toStrictEqual(['Ble', 'Cloud', 'Devicepower', 'Humidity', 'Matter', 'MQTT', 'Sys', 'Sntp', 'Temperature', 'WiFi', 'Ws']);
     expect(device.getComponentIds()).toStrictEqual([
       'ble',
       'cloud',
       'devicepower:0',
       'humidity:0',
+      'matter',
       'mqtt',
       'sys',
       'sntp',
@@ -137,7 +138,7 @@ describe('Shelly gen 3 devices test', () => {
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(3);
     expect(device.profile).toBe(undefined);
-    expect(device.name).toBe('PlugSG3 Gen3');
+    expect(device.name).toBe('Kitchen Arroccino plug');
     expect(device.hasUpdate).toBe(false);
     expect(device.lastseen).not.toBe(0);
     expect(device.online).toBe(true);
@@ -477,8 +478,8 @@ describe('Shelly gen 3 devices test', () => {
     expect(device.model).toBe('S3SW-001P8EU');
     expect(device.mac).toBe('543204519264');
     expect(device.id).toBe(id);
-    expect(device.firmware).toBe(firmwareGen3);
-    expect(device.auth).toBe(true);
+    expect(device.firmware).toBe('2.2.1-gffa2ea1');
+    expect(device.auth).toBe(false);
     expect(device.gen).toBe(3);
     expect(device.profile).toBe(undefined);
     expect(device.name).toBe('1PMmini Gen3');

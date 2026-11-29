@@ -176,8 +176,8 @@ describe('shellyFetch', () => {
 
     it('should read Ws fixture data including missing Wall Display fields', async () => {
       const fixture = path.join('src', 'mock', 'shellyplussmoke-E08CFE8BD798.json');
-      expect(await shellyFetch(shelly, log, fixture, 80, 'Ws.GetConfig')).toEqual({ enable: true, server: 'ws://192.168.69.100:8485', ssl_ca: 'ca.pem' });
-      expect(await shellyFetch(shelly, log, fixture, 80, 'Ws.GetStatus')).toEqual({ connected: true });
+      expect(await shellyFetch(shelly, log, fixture, 80, 'Ws.GetConfig')).toEqual({ enable: true, server: 'ws://192.168.69.110:8485', ssl_ca: 'ca.pem' });
+      expect(await shellyFetch(shelly, log, fixture, 80, 'Ws.GetStatus')).toEqual({ connected: false });
       const wallDisplay = path.join('src', 'mock', 'shellywalldisplay-00082261E102.json');
       expect(await shellyFetch(shelly, log, wallDisplay, 80, 'Ws.GetConfig')).toEqual({ enable: false, ssl_ca: 'ca.pem' });
       expect(await shellyFetch(shelly, log, wallDisplay, 80, 'Ws.GetStatus')).toBeNull();
@@ -188,8 +188,8 @@ describe('shellyFetch', () => {
 
     it('should fetch Sys data when using a Gen 2 fixture', async () => {
       const fixture = path.join('src', 'mock', 'shellyplussmoke-E08CFE8BD798.json');
-      expect(await shellyFetch(shelly, log, fixture, 80, 'Sys.GetConfig')).toMatchObject({ rpc_udp: { dst_addr: null, listen_port: null } });
-      expect(await shellyFetch(shelly, log, fixture, 80, 'Sys.GetStatus')).toMatchObject({ restart_required: false, uptime: 15 });
+      expect(await shellyFetch(shelly, log, fixture, 80, 'Sys.GetConfig')).toMatchObject({ rpc_udp: { dst_addr: '192.168.69.110:8585', listen_port: 8585 } });
+      expect(await shellyFetch(shelly, log, fixture, 80, 'Sys.GetStatus')).toMatchObject({ restart_required: false, uptime: 16 });
     });
 
     it('should return null when Sys data is missing', async () => {

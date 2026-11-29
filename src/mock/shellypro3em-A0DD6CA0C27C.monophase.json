@@ -6,25 +6,25 @@
     "slot": 1,
     "model": "SPEM-003CEBEU",
     "gen": 2,
-    "fw_id": "20260311-095913/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261113-111620/2.2.1-gffa2ea1",
+    "ver": "2.2.1",
     "app": "Pro3EM",
     "auth_en": false,
     "auth_domain": null,
     "profile": "monophase",
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
     },
     "bthome": {},
     "cloud": {
-      "enable": false,
-      "server": "iot.shelly.cloud:6012/jrpc"
+      "enable": true,
+      "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
     },
     "em1:0": {
       "id": 0,
@@ -56,6 +56,14 @@
       "gw": null,
       "nameserver": null
     },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
     "modbus": {
       "enable": true
     },
@@ -76,12 +84,14 @@
       "device": {
         "name": "3EM Pro",
         "mac": "A0DD6CA0C27C",
-        "fw_id": "20260311-095913/1.7.5-g9979d16",
+        "fw_id": "20261113-111620/2.2.1-gffa2ea1",
         "discoverable": true,
         "eco_mode": false,
         "profile": "monophase",
         "addon_type": null,
-        "sys_btn_toggle": true
+        "sys_btn_toggle": true,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -91,6 +101,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -105,7 +118,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 32
+      "cfg_rev": 39
     },
     "temperature:0": {
       "id": 0,
@@ -154,12 +167,12 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "a0:dd:6c:a0:c2:7e,p"
     },
+    "bthome": {},
     "cloud": {
-      "connected": false
+      "connected": true
     },
     "em1:0": {
       "id": 0,
@@ -210,6 +223,9 @@
       "ip": null,
       "ip6": null
     },
+    "infino:0": {
+      "id": 0
+    },
     "modbus": {},
     "mqtt": {
       "connected": false
@@ -217,39 +233,50 @@
     "sys": {
       "mac": "A0DD6CA0C27C",
       "restart_required": false,
-      "time": "13:47",
-      "unixtime": 1779364023,
-      "last_sync_ts": 1779363947,
-      "uptime": 84,
-      "ram_size": 244408,
-      "ram_free": 114484,
-      "ram_min_free": 102352,
+      "time": "13:38",
+      "unixtime": 1795955933,
+      "last_sync_ts": 1795955353,
+      "uptime": 1201725,
+      "ram_size": 262360,
+      "ram_free": 109176,
+      "ram_min_free": 68312,
       "fs_size": 524288,
-      "fs_free": 192512,
-      "cfg_rev": 32,
+      "fs_free": 90112,
+      "cfg_rev": 39,
       "kvs_rev": 0,
-      "schedule_rev": 9,
-      "webhook_rev": 7,
+      "schedule_rev": 11,
+      "webhook_rev": 8,
       "btrelay_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta2"
+      "available_updates": {},
+      "alt": {
+        "Pro3EMProAddon": {
+          "name": "Shelly Pro 3 EM",
+          "desc": "Pro 3 EM with Pro Sensor Addon",
+          "stable": {
+            "version": "2.2.1",
+            "build_id": "20261113-111622/2.2.1-gffa2ea1"
+          }
         }
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "temperature:0": {
       "id": 0,
-      "tC": 49.6,
-      "tF": 121.2
+      "tC": 45.6,
+      "tF": 114
     },
     "wifi": {
-      "sta_ip": "192.168.68.64",
+      "sta_ip": "192.168.68.50",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -55,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -65,
       "sta_ip6": ["fe80::a2dd:6cff:fea0:c27c", "fd78:cbf8:4939:46e2:a2dd:6cff:fea0:c27c"]
     },
     "ws": {
@@ -257,7 +284,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 32,
+  "cfg_rev": 39,
   "offset": 0,
   "total": 0
 }

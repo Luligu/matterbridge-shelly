@@ -6,8 +6,8 @@
     "slot": 1,
     "model": "S4EM-001PXCEU16",
     "gen": 4,
-    "fw_id": "20260423-102553/2.0.0-beta1-g8c7700a",
-    "ver": "2.0.0-beta1",
+    "fw_id": "20261109-150305/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "MiniEMG4",
     "auth_en": true,
     "auth_domain": "shellyemminig4-d885acef41a8",
@@ -37,6 +37,14 @@
       }
     },
     "em1data:0": {},
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
     "matter": {
       "enable": true
     },
@@ -60,7 +68,7 @@
       "device": {
         "name": "EM Mini Gen4",
         "mac": "D885ACEF41A8",
-        "fw_id": "20260423-102553/2.0.0-beta1-g8c7700a",
+        "fw_id": "20261109-150305/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": true,
         "tls_check_cert_validity_time": true,
@@ -87,13 +95,13 @@
         "device_revision": "1-19"
       },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.100:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 22
+      "cfg_rev": 31
     },
     "wifi": {
       "ap": {
@@ -136,23 +144,29 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "d8:85:ac:ef:41:aa,p",
+      "flags": ["advertising", "scanning"]
+    },
     "bthome": {},
     "cloud": {
       "connected": true
     },
     "em1:0": {
       "id": 0,
-      "voltage": 233,
-      "current": 0.028,
+      "voltage": 234.6,
+      "current": 0.03,
       "act_power": 2.6,
       "freq": 50,
       "calibration": "factory"
     },
     "em1data:0": {
       "id": 0,
-      "total_act_energy": 58.83,
+      "total_act_energy": 11743.97,
       "total_act_ret_energy": 0
+    },
+    "infino:0": {
+      "id": 0
     },
     "matter": {
       "num_fabrics": 0,
@@ -165,48 +179,44 @@
     "sys": {
       "mac": "D885ACEF41A8",
       "restart_required": false,
-      "time": "12:01",
-      "unixtime": 1779357667,
-      "last_sync_ts": 1779356735,
-      "uptime": 61872,
-      "ram_size": 344768,
-      "ram_free": 164056,
-      "ram_min_free": 115640,
+      "time": "13:36",
+      "unixtime": 1795955771,
+      "last_sync_ts": 1795955072,
+      "uptime": 920031,
+      "ram_size": 339892,
+      "ram_free": 112300,
+      "ram_min_free": 65540,
       "fs_size": 786432,
-      "fs_free": 327680,
-      "cfg_rev": 22,
+      "fs_free": 266240,
+      "cfg_rev": 31,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
-      "available_updates": {
-        "stable": {
-          "version": "1.7.0-miniemg4prod0"
-        }
-      },
+      "btrelay_rev": 13,
+      "available_updates": {},
       "alt": {
         "MiniEMG4ZB": {
           "name": "Shelly Mini EM Gen4",
           "desc": "Shelly Mini EM Gen4 with Zigbee",
-          "beta": {
-            "version": "2.0.0-beta1",
-            "build_id": "20260423-102547/2.0.0-beta1-g8c7700a"
-          },
           "stable": {
-            "version": "1.7.0-miniemg4prod0",
-            "build_id": "20250915-120859/gb95ce8e"
+            "version": "2.2.0",
+            "build_id": "20261109-150311/2.2.0-g7968dca"
           }
         }
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.95",
+      "sta_ip": "192.168.68.64",
       "status": "got ip",
       "ssid": "",
-      "channel": 4,
-      "rssi": -50,
+      "channel": 5,
+      "rssi": -63,
       "bssid": "20:23:51:59:e7:ac",
       "sta_ip6": ["fe80::da85:acff:feef:41a8", "fd78:cbf8:4939:46e2:da85:acff:feef:41a8"]
     },
@@ -215,7 +225,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 22,
+  "cfg_rev": 31,
   "offset": 0,
   "total": 0
 }

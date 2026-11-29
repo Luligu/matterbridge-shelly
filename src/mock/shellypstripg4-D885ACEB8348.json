@@ -1,0 +1,504 @@
+{
+  "shelly": {
+    "name": "Living room Power strip dx",
+    "id": "shellypstripg4-d885aceb8348",
+    "mac": "D885ACEB8348",
+    "slot": 0,
+    "model": "S4PL-00416EU",
+    "gen": 4,
+    "fw_id": "20261109-150401/2.2.0-g7968dca",
+    "ver": "2.2.0",
+    "app": "PowerStrip",
+    "auth_en": false,
+    "auth_domain": null,
+    "matter": true,
+    "provision": "complete",
+    "enhanced_security": false
+  },
+  "settings": {
+    "ble": {
+      "rpc": {
+        "enable": false
+      }
+    },
+    "bthome": {},
+    "cloud": {
+      "enable": false,
+      "server": "iot.shelly.cloud:6012/jrpc"
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:1": {
+      "id": 1,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:2": {
+      "id": 2,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:3": {
+      "id": 3,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "knx": {
+      "enable": false,
+      "ia": "15.15.255",
+      "routing": {
+        "addr": "224.0.23.12:3671"
+      }
+    },
+    "matter": {
+      "enable": true
+    },
+    "mqtt": {
+      "enable": false,
+      "server": null,
+      "client_id": "shellypstripg4-d885aceb8348",
+      "user": null,
+      "ssl_ca": null,
+      "topic_prefix": "shellypstripg4-d885aceb8348",
+      "rpc_ntf": true,
+      "status_ntf": false,
+      "use_client_cert": false,
+      "enable_rpc": true,
+      "enable_control": true
+    },
+    "powerstrip_ui": {
+      "leds": {
+        "mode": "power",
+        "colors": {
+          "switch:0": {
+            "on": {
+              "rgb": [0, 100, 0],
+              "brightness": 100
+            },
+            "off": {
+              "rgb": [100, 0, 0],
+              "brightness": 100
+            }
+          },
+          "power": {
+            "brightness": 100
+          }
+        },
+        "night_mode": {
+          "enable": false,
+          "brightness": 100,
+          "active_between": []
+        }
+      },
+      "controls": {
+        "switch:0": {
+          "in_mode": "momentary"
+        },
+        "switch:1": {
+          "in_mode": "momentary"
+        },
+        "switch:2": {
+          "in_mode": "momentary"
+        },
+        "switch:3": {
+          "in_mode": "momentary"
+        }
+      }
+    },
+    "switch:0": {
+      "id": 0,
+      "name": null,
+      "initial_state": "off",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "power_limit": 3360,
+      "voltage_limit": 280,
+      "autorecover_voltage_errors": false,
+      "current_limit": 12,
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
+    },
+    "switch:1": {
+      "id": 1,
+      "name": null,
+      "initial_state": "off",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "power_limit": 3360,
+      "voltage_limit": 280,
+      "autorecover_voltage_errors": false,
+      "current_limit": 12,
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
+    },
+    "switch:2": {
+      "id": 2,
+      "name": null,
+      "initial_state": "off",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "power_limit": 3360,
+      "voltage_limit": 280,
+      "autorecover_voltage_errors": false,
+      "current_limit": 12,
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
+    },
+    "switch:3": {
+      "id": 3,
+      "name": null,
+      "initial_state": "off",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "power_limit": 3360,
+      "voltage_limit": 280,
+      "autorecover_voltage_errors": false,
+      "current_limit": 12,
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
+    },
+    "sys": {
+      "device": {
+        "name": "Living room Power strip dx",
+        "mac": "D885ACEB8348",
+        "fw_id": "20261109-150401/2.2.0-g7968dca",
+        "discoverable": true,
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
+      },
+      "location": null,
+      "debug": {
+        "level": 2,
+        "file_level": null,
+        "mqtt": {
+          "enable": false
+        },
+        "websocket": {
+          "enable": false
+        },
+        "file_log": {
+          "enable": false
+        },
+        "udp": {
+          "addr": null
+        }
+      },
+      "ui_data": {
+        "device_revision": "1-11"
+      },
+      "rpc_udp": {
+        "dst_addr": "192.168.69.105:8585",
+        "listen_port": 8585
+      },
+      "sntp": {
+        "server": "time.cloudflare.com"
+      },
+      "cfg_rev": 28
+    },
+    "wifi": {
+      "ap": {
+        "ssid": "",
+        "is_open": false,
+        "enable": false,
+        "range_extender": {
+          "enable": false
+        }
+      },
+      "sta": {
+        "ssid": "",
+        "is_open": false,
+        "enable": true,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "sta1": {
+        "ssid": "",
+        "is_open": true,
+        "enable": false,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "roam": {
+        "rssi_thr": -80,
+        "interval": 60
+      }
+    },
+    "ws": {
+      "enable": false,
+      "server": null,
+      "ssl_ca": "ca.pem"
+    }
+  },
+  "status": {
+    "ble": {
+      "addr": "d8:85:ac:eb:83:4a,p"
+    },
+    "bthome": {},
+    "cloud": {
+      "connected": false
+    },
+    "infino:0": {
+      "id": 0
+    },
+    "infino:1": {
+      "id": 1
+    },
+    "infino:2": {
+      "id": 2
+    },
+    "infino:3": {
+      "id": 3
+    },
+    "knx": {},
+    "matter": {
+      "num_fabrics": 0,
+      "commissionable": false
+    },
+    "mqtt": {
+      "connected": false
+    },
+    "powerstrip_ui": {},
+    "switch:0": {
+      "id": 0,
+      "source": "init",
+      "tag": null,
+      "output": true,
+      "apower": 0,
+      "voltage": 235.7,
+      "freq": 50,
+      "current": 0,
+      "pf": 0,
+      "aenergy": {
+        "total": 733.885,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "ret_aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "counts": {
+        "on_time": 5892750,
+        "on_time_rst_ts": 0,
+        "switch_on": 2,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
+      }
+    },
+    "switch:1": {
+      "id": 1,
+      "source": "init",
+      "tag": null,
+      "output": true,
+      "apower": 4.5,
+      "voltage": 235.8,
+      "freq": 50,
+      "current": 0.051,
+      "pf": 0.38,
+      "aenergy": {
+        "total": 3644.437,
+        "by_minute": [83.089, 81.697, 92.344],
+        "minute_ts": 1795955100
+      },
+      "ret_aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "counts": {
+        "on_time": 5892750,
+        "on_time_rst_ts": 0,
+        "switch_on": 2,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
+      }
+    },
+    "switch:2": {
+      "id": 2,
+      "source": "init",
+      "tag": null,
+      "output": true,
+      "apower": 0,
+      "voltage": 236,
+      "freq": 50,
+      "current": 0,
+      "pf": 0,
+      "aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "ret_aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "counts": {
+        "on_time": 5892720,
+        "on_time_rst_ts": 0,
+        "switch_on": 2,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
+      }
+    },
+    "switch:3": {
+      "id": 3,
+      "source": "init",
+      "tag": null,
+      "output": true,
+      "apower": 0,
+      "voltage": 236,
+      "freq": 50,
+      "current": 0,
+      "pf": 0,
+      "aenergy": {
+        "total": 9.115,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "ret_aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955100
+      },
+      "counts": {
+        "on_time": 5892720,
+        "on_time_rst_ts": 0,
+        "switch_on": 2,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
+      }
+    },
+    "sys": {
+      "mac": "D885ACEB8348",
+      "restart_required": false,
+      "time": "13:25",
+      "unixtime": 1795955103,
+      "last_sync_ts": 1795953846,
+      "uptime": 1305092,
+      "ram_size": 330300,
+      "ram_free": 120712,
+      "ram_min_free": 62316,
+      "fs_size": 917504,
+      "fs_free": 405504,
+      "cfg_rev": 28,
+      "kvs_rev": 0,
+      "schedule_rev": 9,
+      "webhook_rev": 0,
+      "btrelay_rev": 0,
+      "bthc_rev": 0,
+      "available_updates": {},
+      "alt": {
+        "PowerStripZB": {
+          "name": "Shelly Power Strip Gen4",
+          "desc": "Shelly Power Strip Gen4 with Zigbee",
+          "stable": {
+            "version": "2.2.0",
+            "build_id": "20261109-150404/2.2.0-g7968dca"
+          }
+        }
+      },
+      "reset_reason": 3,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
+    },
+    "wifi": {
+      "sta_ip": "192.168.68.71",
+      "status": "got ip",
+      "ssid": "",
+      "channel": 5,
+      "rssi": -52,
+      "bssid": "20:23:51:59:e7:ac",
+      "sta_ip6": ["fe80::da85:acff:feeb:8348", "fd78:cbf8:4939:46e2:da85:acff:feeb:8348"]
+    },
+    "ws": {
+      "connected": false
+    }
+  },
+  "components": [
+    {
+      "key": "lnm:200",
+      "status": {
+        "id": 200,
+        "stats": {
+          "tx_msgs": 2608508,
+          "rx_msgs": 2596318,
+          "since": 1794650013
+        }
+      },
+      "config": {
+        "id": 200,
+        "addr": "239.255.0.1:3333",
+        "rpc_enable": true,
+        "tx": {
+          "enable": true,
+          "components": ["switch:1", "switch:0", "switch:2", "switch:3"]
+        },
+        "rx": {
+          "enable": true
+        }
+      }
+    }
+  ],
+  "cfg_rev": 28,
+  "offset": 0,
+  "total": 1
+}

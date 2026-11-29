@@ -199,7 +199,7 @@ describe('Shelly gen 1 devices test', () => {
     expect(device.getComponentNames()).toStrictEqual(['WiFi', 'MQTT', 'CoIoT', 'Sntp', 'Cloud', 'Relay', 'PowerMeter', 'Input', 'Sys']);
     expect(device.getComponentIds()).toStrictEqual(['wifi_ap', 'wifi_sta', 'wifi_sta1', 'mqtt', 'coiot', 'sntp', 'cloud', 'relay:0', 'meter:0', 'input:0', 'input:1', 'sys']);
 
-    expect(device.getComponent('sys')?.getValue('temperature')).toBe(59.5);
+    expect(device.getComponent('sys')?.getValue('temperature')).toBe(54.09);
     expect(device.getComponent('sys')?.getValue('overtemperature')).toBe(false);
 
     expect(await device.fetchUpdate()).not.toBeNull();
@@ -234,9 +234,9 @@ describe('Shelly gen 1 devices test', () => {
     expect(device.getComponentIds()).toStrictEqual(['wifi_ap', 'wifi_sta', 'wifi_sta1', 'mqtt', 'coiot', 'sntp', 'cloud', 'flood', 'temperature', 'battery', 'sys']);
 
     expect(device.getComponent('flood')?.getValue('flood')).toBe(false);
-    expect(device.getComponent('temperature')?.getValue('value')).toBe(22.12);
-    expect(device.getComponent('battery')?.getValue('level')).toBe(94);
-    expect(device.getComponent('battery')?.getValue('voltage')).toBe(2.91);
+    expect(device.getComponent('temperature')?.getValue('value')).toBe(24.75);
+    expect(device.getComponent('battery')?.getValue('level')).toBe(100);
+    expect(device.getComponent('battery')?.getValue('voltage')).toBe(2.95);
     expect(device.getComponent('battery')?.getValue('charging')).toBe(undefined);
 
     expect(device.getComponent('sys')?.getValue('temperature')).toBe(undefined);
@@ -289,11 +289,11 @@ describe('Shelly gen 1 devices test', () => {
     ]);
 
     expect(device.getComponent('sensor')?.getValue('state')).toBe('open');
-    expect(device.getComponent('lux')?.getValue('value')).toBe(172);
+    expect(device.getComponent('lux')?.getValue('value')).toBe(33);
     expect(device.getComponent('vibration')?.getValue('vibration')).toBe(false);
-    expect(device.getComponent('temperature')?.getValue('value')).toBe(22.8);
-    expect(device.getComponent('battery')?.getValue('level')).toBe(99);
-    expect(device.getComponent('battery')?.getValue('voltage')).toBe(5.93);
+    expect(device.getComponent('temperature')?.getValue('value')).toBe(24.8);
+    expect(device.getComponent('battery')?.getValue('level')).toBe(100);
+    expect(device.getComponent('battery')?.getValue('voltage')).toBe(6.15);
     expect(device.getComponent('battery')?.getValue('charging')).toBe(undefined);
 
     expect(device.getComponent('sys')?.getValue('temperature')).toBe(undefined);
@@ -334,9 +334,9 @@ describe('Shelly gen 1 devices test', () => {
 
     expect(device.getComponent('sensor')?.getValue('vibration')).toBe(false);
     expect(device.getComponent('sensor')?.getValue('motion')).toBe(false);
-    expect(device.getComponent('lux')?.getValue('value')).toBe(1756);
-    expect(device.getComponent('battery')?.getValue('level')).toBe(44);
-    expect(device.getComponent('battery')?.getValue('voltage')).toBe(3.492);
+    expect(device.getComponent('lux')?.getValue('value')).toBe(736);
+    expect(device.getComponent('battery')?.getValue('level')).toBe(100);
+    expect(device.getComponent('battery')?.getValue('voltage')).toBe(4.162);
     expect(device.getComponent('battery')?.getValue('charging')).toBe(false);
 
     expect(device.getComponent('sys')?.getValue('temperature')).toBe(undefined);
@@ -389,9 +389,9 @@ describe('Shelly gen 1 devices test', () => {
 
     expect(device.getComponent('sensor')?.getValue('vibration')).toBe(false);
     expect(device.getComponent('sensor')?.getValue('motion')).toBe(false);
-    expect(device.getComponent('lux')?.getValue('value')).toBe(93);
-    expect(device.getComponent('battery')?.getValue('level')).toBe(99);
-    expect(device.getComponent('battery')?.getValue('voltage')).toBe(4.088);
+    expect(device.getComponent('lux')?.getValue('value')).toBe(45);
+    expect(device.getComponent('battery')?.getValue('level')).toBe(53);
+    expect(device.getComponent('battery')?.getValue('voltage')).toBe(3.546);
     expect(device.getComponent('battery')?.getValue('charging')).toBe(false);
 
     expect(device.getComponent('sys')?.getValue('temperature')).toBe(undefined);
@@ -428,15 +428,15 @@ describe('Shelly gen 1 devices test', () => {
     expect(device.getComponentNames()).toStrictEqual(['WiFi', 'MQTT', 'CoIoT', 'Sntp', 'Cloud', 'Temperature', 'Humidity', 'Battery', 'Sys']);
     expect(device.getComponentIds()).toStrictEqual(['wifi_ap', 'wifi_sta', 'wifi_sta1', 'mqtt', 'coiot', 'sntp', 'cloud', 'temperature', 'humidity', 'battery', 'sys']);
 
-    expect(device.getComponent('temperature')?.getValue('value')).toBe(21.75);
+    expect(device.getComponent('temperature')?.getValue('value')).toBe(24.88);
     expect(device.getComponent('temperature')?.getValue('units')).toBe('C');
-    expect(device.getComponent('temperature')?.getValue('tC')).toBe(21.75);
-    expect(device.getComponent('temperature')?.getValue('tF')).toBe(71.15);
+    expect(device.getComponent('temperature')?.getValue('tC')).toBe(24.88);
+    expect(device.getComponent('temperature')?.getValue('tF')).toBe(76.78);
     expect(device.getComponent('temperature')?.getValue('is_valid')).toBe(true);
-    expect(device.getComponent('humidity')?.getValue('value')).toBe(62.5);
+    expect(device.getComponent('humidity')?.getValue('value')).toBe(36);
     expect(device.getComponent('humidity')?.getValue('is_valid')).toBe(true);
     expect(device.getComponent('battery')?.getValue('level')).toBe(100);
-    expect(device.getComponent('battery')?.getValue('voltage')).toBe(2.98);
+    expect(device.getComponent('battery')?.getValue('voltage')).toBe(3.02);
     expect(device.getComponent('battery')?.getValue('charging')).toBe(undefined);
 
     expect(device.getComponent('sys')?.getValue('temperature')).toBe(undefined);
@@ -808,7 +808,7 @@ describe('Shelly gen 1 devices test', () => {
   });
 
   test('Create a gen 1 shellybulbduo device', async () => {
-    id = 'shellybulbduo-34945479CFA4';
+    id = 'shellybulbduo-3494546BA551';
     log.logName = id;
 
     device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', id + '.json'));
@@ -816,13 +816,13 @@ describe('Shelly gen 1 devices test', () => {
     if (!device) return;
     expect(device.host).toBe(path.join('src', 'mock', id + '.json'));
     expect(device.model).toBe('SHBDUO-1');
-    expect(device.mac).toBe('34945479CFA4');
+    expect(device.mac).toBe('3494546BA551');
     expect(device.id).toBe(id);
     expect(device.firmware).toBe(firmwareGen1);
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(1);
     expect(device.profile).toBe(undefined);
-    expect(device.name).toBe('Duo Gen1');
+    expect(device.name).toBe('Duo gen1');
     expect(device.hasUpdate).toBe(false);
     expect(device.lastseen).not.toBe(0);
     expect(device.online).toBe(true);
@@ -982,7 +982,7 @@ describe('Shelly gen 1 devices test', () => {
       'sys',
     ]);
 
-    expect(device.getComponent('sys')?.getValue('temperature')).toBe(51.61);
+    expect(device.getComponent('sys')?.getValue('temperature')).toBe(63.62);
     expect(device.getComponent('sys')?.getValue('overtemperature')).toBe(false);
 
     expect(device.getComponent('relay:0')?.hasProperty('state')).toBe(true);
@@ -1053,7 +1053,7 @@ describe('Shelly gen 1 devices test', () => {
       'sys',
     ]);
 
-    expect(device.getComponent('sys')?.getValue('temperature')).toBe(58.32);
+    expect(device.getComponent('sys')?.getValue('temperature')).toBe(52.28);
     expect(device.getComponent('sys')?.getValue('overtemperature')).toBe(false);
 
     expect(device.getComponent('roller:0')?.hasProperty('state')).toBe(true);

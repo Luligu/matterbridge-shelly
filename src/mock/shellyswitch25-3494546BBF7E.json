@@ -64,7 +64,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683"
+      "peer": ""
     },
     "sntp": {
       "server": "time.google.com",
@@ -97,8 +97,8 @@
     "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "14:59",
-    "unixtime": 1741442386,
+    "time": "13:35",
+    "unixtime": 1795955709,
     "led_status_disable": false,
     "debug_enable": false,
     "allow_cross_origin": false,
@@ -213,8 +213,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.222",
-      "rssi": -49
+      "ip": "192.168.68.61",
+      "rssi": -64
     },
     "cloud": {
       "enabled": true,
@@ -223,9 +223,9 @@
     "mqtt": {
       "connected": false
     },
-    "time": "14:59",
-    "unixtime": 1741442386,
-    "serial": 17426,
+    "time": "13:35",
+    "unixtime": 1795955709,
+    "serial": 26329,
     "has_update": false,
     "mac": "3494546BBF7E",
     "cfg_changed_cnt": 0,
@@ -235,14 +235,14 @@
     "rollers": [
       {
         "state": "stop",
-        "source": "http",
+        "source": "input",
         "power": 0,
         "is_valid": true,
         "safety_switch": false,
         "overtemperature": false,
         "stop_reason": "normal",
-        "last_direction": "close",
-        "current_pos": 0,
+        "last_direction": "open",
+        "current_pos": 100,
         "calibrating": false,
         "positioning": true
       }
@@ -252,7 +252,7 @@
         "power": 0,
         "overpower": 0,
         "is_valid": true,
-        "timestamp": 1741445986,
+        "timestamp": 1795959309,
         "counters": [0, 0, 0],
         "total": 0
       },
@@ -260,9 +260,9 @@
         "power": 0,
         "overpower": 0,
         "is_valid": true,
-        "timestamp": 1741445986,
+        "timestamp": 1795959309,
         "counters": [0, 0, 0],
-        "total": 5
+        "total": 0
       }
     ],
     "inputs": [
@@ -277,11 +277,11 @@
         "event_cnt": 0
       }
     ],
-    "temperature": 58.32,
+    "temperature": 52.28,
     "overtemperature": false,
     "tmp": {
-      "tC": 58.32,
-      "tF": 136.98,
+      "tC": 52.28,
+      "tF": 126.11,
       "is_valid": true
     },
     "temperature_status": "Normal",
@@ -293,11 +293,11 @@
       "beta_version": "20231107-163214/v1.14.1-rc1-g0617c15"
     },
     "ram_total": 50720,
-    "ram_free": 37372,
+    "ram_free": 37440,
     "fs_size": 233681,
     "fs_free": 145831,
-    "voltage": 241.8,
-    "uptime": 789035
+    "voltage": 238.89,
+    "uptime": 1194707
   },
   "components": [],
   "cfg_rev": 0,

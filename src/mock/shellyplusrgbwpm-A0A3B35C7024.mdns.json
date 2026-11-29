@@ -60,7 +60,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.51"
+      "data": "192.168.68.99"
     },
     {
       "name": "RGBW PM Plus Rgb._http._tcp.local",
@@ -81,7 +81,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=PlusRGBWPM", "ver=1.7.5"]
+      "data": ["gen=2"]
     },
     {
       "name": "RGBW-PM-Plus-Rgb.local",
@@ -89,7 +89,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.51"
+      "data": "192.168.68.99"
     }
   ]
 }

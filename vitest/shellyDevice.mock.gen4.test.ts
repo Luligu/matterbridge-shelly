@@ -48,7 +48,7 @@ describe('Shelly gen 4 devices test', () => {
   let device: ShellyDevice | undefined;
   let id: string;
 
-  const firmwareGen4 = '1.7.5-g9979d16';
+  const firmwareGen4 = '2.2.0-g7968dca';
 
   beforeAll(() => {
     //
@@ -226,7 +226,7 @@ describe('Shelly gen 4 devices test', () => {
     expect(device.model).toBe('S4SW-001P8EU');
     expect(device.mac).toBe('CCBA97C64580');
     expect(device.id).toBe('shelly1pmminig4-CCBA97C64580');
-    expect(device.firmware).toBe(firmwareGen4);
+    expect(device.firmware).toBe('2.2.1-gffa2ea1');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(4);
     expect(device.profile).toBe(undefined);
@@ -274,8 +274,8 @@ describe('Shelly gen 4 devices test', () => {
     expect(device.model).toBe('S4SW-002P16EU');
     expect(device.mac).toBe('98A316721128');
     expect(device.id).toBe('shelly2pmg4-98A316721128');
-    expect(device.firmware).toBe(firmwareGen4);
-    expect(device.auth).toBe(true);
+    expect(device.firmware).toBe('2.2.1-gffa2ea1');
+    expect(device.auth).toBe(false);
     expect(device.gen).toBe(4);
     expect(device.profile).toBe('switch');
     expect(device.name).toBe('2PM Gen4');
@@ -325,8 +325,8 @@ describe('Shelly gen 4 devices test', () => {
     expect((device.getComponent('switch:1')!.getValue('aenergy') as ShellyData).total).toBeGreaterThanOrEqual(0);
 
     expect(device.bthomeTrvs.size).toBe(0);
-    expect(device.bthomeDevices.size).toBe(2);
-    expect(device.bthomeSensors.size).toBe(5);
+    expect(device.bthomeDevices.size).toBe(4);
+    expect(device.bthomeSensors.size).toBe(12);
 
     expect(await device.fetchUpdate()).not.toBeNull();
 
@@ -344,8 +344,8 @@ describe('Shelly gen 4 devices test', () => {
     expect(device.model).toBe('S4SW-002P16EU');
     expect(device.mac).toBe('98A316721128');
     expect(device.id).toBe('shelly2pmg4-98A316721128');
-    expect(device.firmware).toBe(firmwareGen4);
-    expect(device.auth).toBe(true);
+    expect(device.firmware).toBe('2.2.1-gffa2ea1');
+    expect(device.auth).toBe(false);
     expect(device.gen).toBe(4);
     expect(device.profile).toBe('cover');
     expect(device.name).toBe('2PM Gen4');
@@ -373,8 +373,8 @@ describe('Shelly gen 4 devices test', () => {
     expect((device.getComponent('cover:0')!.getValue('aenergy') as ShellyData).total).toBeGreaterThanOrEqual(0);
 
     expect(device.bthomeTrvs.size).toBe(0);
-    expect(device.bthomeDevices.size).toBe(2);
-    expect(device.bthomeSensors.size).toBe(5);
+    expect(device.bthomeDevices.size).toBe(4);
+    expect(device.bthomeSensors.size).toBe(12);
 
     expect(await device.fetchUpdate()).not.toBeNull();
 
@@ -392,7 +392,7 @@ describe('Shelly gen 4 devices test', () => {
     expect(device.model).toBe('S4SN-0071A');
     expect(device.mac).toBe('D885ACE9173C');
     expect(device.id).toBe('shellyfloodg4-D885ACE9173C');
-    expect(device.firmware).toBe('gefb9927');
+    expect(device.firmware).toBe('2.0.3-g4601943');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(4);
     expect(device.profile).toBe(undefined);
@@ -450,11 +450,11 @@ describe('Shelly gen 4 devices test', () => {
     expect(device.model).toBe('S4PL-00416EU');
     expect(device.mac).toBe('D885ACE52518');
     expect(device.id).toBe('shellypstripg4-D885ACE52518');
-    expect(device.firmware).toBe('ga0def2d');
+    expect(device.firmware).toBe(firmwareGen4);
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(4);
     expect(device.profile).toBe(undefined);
-    expect(device.name).toBe('Power Strip Gen4');
+    expect(device.name).toBe('Living room Power strip sx');
     expect(device.hasUpdate).toBe(false);
     expect(device.lastseen).not.toBe(0);
     expect(device.online).toBe(true);
@@ -533,12 +533,12 @@ describe('Shelly gen 4 devices test', () => {
     expect(device.model).toBe('S4EM-001PXCEU16');
     expect(device.mac).toBe('D885ACEF41A8');
     expect(device.id).toBe('shellyemminig4-D885ACEF41A8');
-    expect(device.firmware).toBe('2.0.0-beta1-g8c7700a');
+    expect(device.firmware).toBe(firmwareGen4);
     expect(device.auth).toBe(true);
     expect(device.gen).toBe(4);
     expect(device.profile).toBe(undefined);
     expect(device.name).toBe('EM Mini Gen4');
-    expect(device.hasUpdate).toBe(true);
+    expect(device.hasUpdate).toBe(false);
     expect(device.lastseen).not.toBe(0);
     expect(device.online).toBe(true);
     expect(device.cached).toBe(false);

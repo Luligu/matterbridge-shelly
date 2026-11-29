@@ -6,19 +6,19 @@
     "slot": 0,
     "model": "S4SN-0071A",
     "gen": 4,
-    "fw_id": "20260211-153201/gefb9927",
-    "ver": "1.8.99-floodsg4prod0",
+    "fw_id": "20261026-122327/2.0.3-g4601943",
+    "ver": "2.0.3",
     "app": "FloodSensorG4",
     "auth_en": false,
     "auth_domain": null,
     "matter": false,
+    "provision": "complete",
     "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
-        "enable": true
+        "enable": false
       }
     },
     "cloud": {
@@ -52,7 +52,7 @@
       "device": {
         "name": "Flood Gen4 II",
         "mac": "E8F60A6275D0",
-        "fw_id": "20260211-153201/gefb9927",
+        "fw_id": "20261026-122327/2.0.3-g4601943",
         "discoverable": true,
         "eco_mode": false,
         "tls_check_cert_validity_time": true,
@@ -75,15 +75,17 @@
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-19"
+      },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.110:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 12
+      "cfg_rev": 22
     },
     "wifi": {
       "ap": {
@@ -118,7 +120,7 @@
     },
     "ws": {
       "enable": true,
-      "server": "ws://192.168.69.100:8485",
+      "server": "ws://192.168.69.110:8485",
       "ssl_ca": "ca.pem"
     },
     "zigbee": {
@@ -126,15 +128,17 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "e8:f6:0a:62:75:d2,p"
+    },
     "cloud": {
       "connected": true
     },
     "devicepower:0": {
       "id": 0,
       "battery": {
-        "V": 6.36,
-        "percent": 100
+        "V": 5.75,
+        "percent": 87
       }
     },
     "flood:0": {
@@ -152,21 +156,21 @@
     "sys": {
       "mac": "E8F60A6275D0",
       "restart_required": false,
-      "time": "11:26",
-      "unixtime": 1779355604,
-      "last_sync_ts": 1779355598,
-      "uptime": 6,
-      "ram_size": 306548,
-      "ram_free": 171840,
-      "ram_min_free": 161600,
+      "time": "12:18",
+      "unixtime": 1795951105,
+      "last_sync_ts": 1795951095,
+      "uptime": 11,
+      "ram_size": 311684,
+      "ram_free": 161236,
+      "ram_min_free": 144248,
       "fs_size": 917504,
-      "fs_free": 557056,
-      "cfg_rev": 12,
+      "fs_free": 573440,
+      "cfg_rev": 22,
       "kvs_rev": 0,
       "webhook_rev": 0,
       "available_updates": {
         "beta": {
-          "version": "2.0.0-beta1"
+          "version": "2.2.0-beta2"
         }
       },
       "wakeup_reason": {
@@ -175,15 +179,16 @@
       },
       "wakeup_period": 43200,
       "reset_reason": 8,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.70.30",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -47,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -48,
-      "sta_ip6": ["fe80::eaf6:aff:fe62:75d0"]
+      "sta_ip6": ["fe80::eaf6:aff:fe62:75d0", "fd78:cbf8:4939:46e2:eaf6:aff:fe62:75d0"]
     },
     "ws": {
       "connected": true
@@ -193,7 +198,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 12,
+  "cfg_rev": 22,
   "offset": 0,
   "total": 0
 }

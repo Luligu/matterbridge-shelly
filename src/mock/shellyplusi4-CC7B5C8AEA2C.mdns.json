@@ -15,26 +15,26 @@
   "questions": [],
   "answers": [
     {
-      "name": "_shelly._tcp.local",
+      "name": "_http._tcp.local",
       "type": "PTR",
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": "shellyplusi4-cc7b5c8aea2c._shelly._tcp.local"
+      "data": "shellyplusi4-cc7b5c8aea2c._http._tcp.local"
     },
     {
-      "name": "_shelly._tcp.local",
+      "name": "_http._tcp.local",
       "type": "PTR",
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": "i4 AC Plus._shelly._tcp.local"
+      "data": "i4 AC Plus._http._tcp.local"
     }
   ],
   "authorities": [],
   "additionals": [
     {
-      "name": "shellyplusi4-cc7b5c8aea2c._shelly._tcp.local",
+      "name": "shellyplusi4-cc7b5c8aea2c._http._tcp.local",
       "type": "SRV",
       "ttl": 120,
       "class": "IN",
@@ -47,12 +47,12 @@
       }
     },
     {
-      "name": "shellyplusi4-cc7b5c8aea2c._shelly._tcp.local",
+      "name": "shellyplusi4-cc7b5c8aea2c._http._tcp.local",
       "type": "TXT",
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=PlusI4", "ver=1.7.5"]
+      "data": ["gen=2"]
     },
     {
       "name": "ShellyPlusI4-CC7B5C8AEA2C.local",
@@ -60,10 +60,10 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.84"
+      "data": "192.168.68.98"
     },
     {
-      "name": "i4 AC Plus._shelly._tcp.local",
+      "name": "i4 AC Plus._http._tcp.local",
       "type": "SRV",
       "ttl": 120,
       "class": "IN",
@@ -76,12 +76,12 @@
       }
     },
     {
-      "name": "i4 AC Plus._shelly._tcp.local",
+      "name": "i4 AC Plus._http._tcp.local",
       "type": "TXT",
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=PlusI4", "ver=1.7.5"]
+      "data": ["gen=2", "app=PlusI4", "ver=1.7.6"]
     },
     {
       "name": "i4-AC-Plus.local",
@@ -89,7 +89,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.84"
+      "data": "192.168.68.98"
     }
   ]
 }

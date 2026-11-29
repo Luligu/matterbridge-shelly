@@ -347,15 +347,15 @@ describe('Coap scanner', () => {
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining(`host: ${CYAN}192.168.1.100${db}`));
     expect(data_cits).toEqual({
       'battery': {
-        charging: false,
-        level: 80,
+        charging: true,
+        level: 35,
       },
       'input:0': {
-        event: 'S',
-        event_cnt: 335,
+        event: '',
+        event_cnt: 27,
       },
       'sys': {
-        act_reasons: ['button'],
+        act_reasons: [],
         cfg_rev: 0,
         sensor_error: false,
       },
@@ -376,7 +376,7 @@ describe('Coap scanner', () => {
         level: 100,
       },
       lux: {
-        value: 19,
+        value: 736,
       },
       sensor: {
         motion: false,
@@ -385,7 +385,7 @@ describe('Coap scanner', () => {
         vibration: false,
       },
       sys: {
-        cfg_rev: 4,
+        cfg_rev: 5,
       },
     });
   });
@@ -401,23 +401,23 @@ describe('Coap scanner', () => {
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining(`host: ${CYAN}192.168.1.100${db}`));
     expect(data_cits).toEqual({
       battery: {
-        level: 100,
+        level: 53,
       },
       lux: {
-        value: 7,
+        value: 241,
       },
       sensor: {
-        motion: true,
+        motion: false,
       },
       temperature: {
-        tC: 19.8,
-        tF: 67.7,
+        tC: 22,
+        tF: 71.5,
       },
       vibration: {
         vibration: false,
       },
       sys: {
-        cfg_rev: 4,
+        cfg_rev: 18,
       },
     });
   });
@@ -653,7 +653,7 @@ describe('Coap scanner', () => {
   });
 
   test('Parse status shellybulbduo', async () => {
-    const citd = loadResponse('shellybulbduo-34945479CFA4', 'citd');
+    const citd = loadResponse('shellybulbduo-3494546BA551', 'citd');
     expect(citd).not.toBeUndefined();
     const desc = coapServer.parseDescription(citd);
     expect(desc).toEqual([
@@ -666,8 +666,8 @@ describe('Coap scanner', () => {
       { id: 9103, component: 'sys', property: 'cfg_rev', range: 'U16' },
     ]);
 
-    msg.payload = JSON.stringify(loadResponse('shellybulbduo-34945479CFA4', 'cits'));
-    msg.headers[3332] = 'SHBDUO-1#34945479CFA4#2';
+    msg.payload = JSON.stringify(loadResponse('shellybulbduo-3494546BA551', 'cits'));
+    msg.headers[3332] = 'SHBDUO-1#3494546BA551#2';
     expect(msg.payload).not.toBeUndefined();
 
     (coapServer as any).deviceDescription.set('192.168.1.100', desc);
@@ -680,8 +680,8 @@ describe('Coap scanner', () => {
     // console.error('data_cits:', data_cits);
     expect(data_cits).toEqual({
       'sys': { cfg_rev: 0 },
-      'light:0': { state: false, brightness: 100, temp: 6500, white: 100 },
-      'meter:0': { power: 0, total: 1186 },
+      'light:0': { state: false, brightness: 10, temp: 6386, white: 97 },
+      'meter:0': { power: 0, total: 0 },
     });
   });
 

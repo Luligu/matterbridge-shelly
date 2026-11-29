@@ -3,21 +3,21 @@
     "name": "2PM Gen3 Switch",
     "id": "shelly2pmg3-8cbfea9de29c",
     "mac": "8CBFEA9DE29C",
-    "slot": 0,
+    "slot": 1,
     "model": "S3SW-002P16EU",
     "gen": 3,
-    "fw_id": "20260311-095911/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150652/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "S2PMG3",
     "auth_en": false,
     "auth_domain": null,
     "profile": "switch",
     "matter": false,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -26,6 +26,22 @@
     "cloud": {
       "enable": true,
       "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:1": {
+      "id": 1,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "input:0": {
       "id": 0,
@@ -76,12 +92,18 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 2800,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 10,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "switch:1": {
       "id": 1,
@@ -93,22 +115,30 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 2800,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 10,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "sys": {
       "device": {
         "name": "2PM Gen3 Switch",
         "mac": "8CBFEA9DE29C",
-        "fw_id": "20260311-095911/1.7.5-g9979d16",
+        "fw_id": "20261109-150652/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
         "profile": "switch",
-        "addon_type": null
+        "addon_type": null,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -118,6 +148,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -132,7 +165,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 89
+      "cfg_rev": 95
     },
     "wifi": {
       "ap": {
@@ -175,10 +208,19 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "8c:bf:ea:9d:e2:9e,p",
+      "flags": ["advertising", "scanning"]
+    },
     "bthome": {},
     "cloud": {
       "connected": true
+    },
+    "infino:0": {
+      "id": 0
+    },
+    "infino:1": {
+      "id": 1
     },
     "input:0": {
       "id": 0,
@@ -199,83 +241,102 @@
     "switch:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "output": false,
       "apower": 0,
-      "voltage": 233.3,
+      "voltage": 234.2,
       "freq": 50,
       "current": 0,
       "pf": 0,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361440
+        "minute_ts": 1795954920
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361440
+        "minute_ts": 1795954920
+      },
+      "counts": {
+        "on_time": 0,
+        "on_time_rst_ts": 0,
+        "switch_on": 0,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 48.4,
-        "tF": 119
+        "tC": 47.5,
+        "tF": 117.4
       }
     },
     "switch:1": {
       "id": 1,
       "source": "init",
+      "tag": null,
       "output": false,
       "apower": 0,
-      "voltage": 233.4,
+      "voltage": 234.3,
       "freq": 50,
       "current": 0,
       "pf": 0,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361440
+        "minute_ts": 1795954920
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361440
+        "minute_ts": 1795954920
+      },
+      "counts": {
+        "on_time": 0,
+        "on_time_rst_ts": 0,
+        "switch_on": 0,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 48.4,
-        "tF": 119
+        "tC": 47.5,
+        "tF": 117.4
       }
     },
     "sys": {
       "mac": "8CBFEA9DE29C",
       "restart_required": false,
-      "time": "13:04",
-      "unixtime": 1779361464,
-      "last_sync_ts": 1779360376,
-      "uptime": 3629801,
-      "ram_size": 256556,
-      "ram_free": 59632,
-      "ram_min_free": 24920,
-      "fs_size": 786432,
-      "fs_free": 270336,
-      "cfg_rev": 89,
+      "time": "13:22",
+      "unixtime": 1795954963,
+      "last_sync_ts": 1795954817,
+      "uptime": 930296,
+      "ram_size": 268260,
+      "ram_free": 78724,
+      "ram_min_free": 29752,
+      "fs_size": 917504,
+      "fs_free": 364544,
+      "cfg_rev": 95,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 1,
-      "btrelay_rev": 24,
+      "btrelay_rev": 26,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
-      },
+      "available_updates": {},
       "reset_reason": 3,
-      "utc_offset": 7200
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.52",
+      "sta_ip": "192.168.68.75",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -55,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -53,
       "sta_ip6": ["fe80::8ebf:eaff:fe9d:e29c", "fd78:cbf8:4939:46e2:8ebf:eaff:fe9d:e29c"]
     },
     "ws": {
@@ -287,20 +348,20 @@
       "key": "bthomedevice:200",
       "status": {
         "id": 200,
-        "rssi": -76,
-        "battery": 100,
-        "packet_id": 126,
-        "last_updated_ts": 1779351604,
+        "rssi": -69,
+        "battery": 98,
+        "packet_id": 11,
+        "last_updated_ts": 1795949952,
+        "key": false,
         "paired": true,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 200,
         "addr": "38:39:8f:99:58:49",
         "name": "Black Shelly BLU Button1",
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -309,28 +370,28 @@
         }
       },
       "attrs": {
-        "flags": 0,
-        "model_id": 1
+        "model_id": 1,
+        "model_idname": "SBBT-002C"
       }
     },
     {
       "key": "bthomedevice:201",
       "status": {
         "id": 201,
-        "rssi": -54,
+        "rssi": -68,
         "battery": 100,
-        "packet_id": 229,
-        "last_updated_ts": 1779354551,
+        "packet_id": 14,
+        "last_updated_ts": 1795932970,
+        "key": false,
         "paired": true,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 201,
         "addr": "60:ef:ab:3f:c9:7b",
         "name": "Black Shelly BLU Door/Window",
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -339,28 +400,28 @@
         }
       },
       "attrs": {
-        "flags": 0,
-        "model_id": 2
+        "model_id": 2,
+        "model_idname": "SBDW-002C"
       }
     },
     {
       "key": "bthomedevice:202",
       "status": {
         "id": 202,
-        "rssi": -62,
-        "battery": 100,
-        "packet_id": 4,
-        "last_updated_ts": 1779361447,
+        "rssi": -69,
+        "battery": 33,
+        "packet_id": 39,
+        "last_updated_ts": 1795954946,
+        "key": false,
         "paired": true,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 202,
         "addr": "38:39:8f:a0:9e:34",
         "name": "Black Shelly BLU HT",
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -369,28 +430,28 @@
         }
       },
       "attrs": {
-        "flags": 0,
-        "model_id": 3
+        "model_id": 3,
+        "model_idname": "SBHT-003C"
       }
     },
     {
       "key": "bthomedevice:203",
       "status": {
         "id": 203,
-        "rssi": -53,
+        "rssi": -72,
         "battery": 100,
-        "packet_id": 127,
-        "last_updated_ts": 1779351268,
+        "packet_id": 0,
+        "last_updated_ts": 1795949153,
+        "key": false,
         "paired": false,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 203,
         "addr": "7c:c6:b6:2b:17:b6",
         "name": "Black Tough Shelly BLU Button1",
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -399,16 +460,16 @@
         }
       },
       "attrs": {
-        "flags": 0,
-        "model_id": 1
+        "model_id": 1,
+        "model_idname": "SBBT-002C"
       }
     },
     {
       "key": "bthomesensor:200",
       "status": {
         "id": 200,
-        "value": 100,
-        "last_updated_ts": 1779351604
+        "value": 98,
+        "last_updated_ts": 1795949952
       },
       "config": {
         "id": 200,
@@ -424,7 +485,7 @@
       "status": {
         "id": 201,
         "value": 100,
-        "last_updated_ts": 1779354551
+        "last_updated_ts": 1795932970
       },
       "config": {
         "id": 201,
@@ -439,8 +500,8 @@
       "key": "bthomesensor:202",
       "status": {
         "id": 202,
-        "value": 203,
-        "last_updated_ts": 1779274522
+        "value": 319,
+        "last_updated_ts": 1779380686
       },
       "config": {
         "id": 202,
@@ -455,8 +516,8 @@
       "key": "bthomesensor:203",
       "status": {
         "id": 203,
-        "value": true,
-        "last_updated_ts": 1779274523
+        "value": false,
+        "last_updated_ts": 1779380687
       },
       "config": {
         "id": 203,
@@ -471,8 +532,8 @@
       "key": "bthomesensor:204",
       "status": {
         "id": 204,
-        "value": 11,
-        "last_updated_ts": 1779274523
+        "value": 0,
+        "last_updated_ts": 1779380688
       },
       "config": {
         "id": 204,
@@ -487,8 +548,8 @@
       "key": "bthomesensor:205",
       "status": {
         "id": 205,
-        "value": 100,
-        "last_updated_ts": 1779361447
+        "value": 33,
+        "last_updated_ts": 1795954946
       },
       "config": {
         "id": 205,
@@ -503,8 +564,8 @@
       "key": "bthomesensor:206",
       "status": {
         "id": 206,
-        "value": 57,
-        "last_updated_ts": 1779361447
+        "value": 40,
+        "last_updated_ts": 1795954946
       },
       "config": {
         "id": 206,
@@ -519,8 +580,8 @@
       "key": "bthomesensor:207",
       "status": {
         "id": 207,
-        "value": 23.8,
-        "last_updated_ts": 1779361447
+        "value": 22.9,
+        "last_updated_ts": 1795954946
       },
       "config": {
         "id": 207,
@@ -536,7 +597,7 @@
       "status": {
         "id": 208,
         "value": 100,
-        "last_updated_ts": 1779351268
+        "last_updated_ts": 1795949153
       },
       "config": {
         "id": 208,
@@ -548,7 +609,7 @@
       }
     }
   ],
-  "cfg_rev": 89,
+  "cfg_rev": 95,
   "offset": 0,
   "total": 13
 }

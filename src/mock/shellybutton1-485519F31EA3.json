@@ -54,7 +54,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683"
+      "peer": "192.168.69.110:5683"
     },
     "sntp": {
       "server": "time.google.com",
@@ -77,7 +77,7 @@
     },
     "cloud": {
       "enabled": true,
-      "connected": false
+      "connected": true
     },
     "timezone": null,
     "lat": null,
@@ -120,19 +120,19 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.233",
-      "rssi": -41
+      "ip": "192.168.70.13",
+      "rssi": -59
     },
     "cloud": {
       "enabled": true,
-      "connected": false
+      "connected": true
     },
     "mqtt": {
       "connected": false
     },
     "time": "",
     "unixtime": 0,
-    "serial": 1,
+    "serial": 2,
     "has_update": false,
     "mac": "485519F31EA3",
     "cfg_changed_cnt": 0,
@@ -142,30 +142,31 @@
     "inputs": [
       {
         "input": 0,
-        "event": "S",
-        "event_cnt": 304
+        "event": "",
+        "event_cnt": 27
       }
     ],
     "is_valid": true,
     "bat": {
-      "value": 85,
-      "voltage": 4.07
+      "value": 35,
+      "voltage": 3.62
     },
-    "charger": false,
-    "act_reasons": ["button"],
+    "charger": true,
+    "act_reasons": [],
     "connect_retries": 0,
     "sensor_error": 0,
     "update": {
-      "status": "unknown",
+      "status": "idle",
       "has_update": false,
-      "new_version": "",
-      "old_version": "20230913-113105/v1.14.0-gcb84623"
+      "new_version": "20230913-113105/v1.14.0-gcb84623",
+      "old_version": "20230913-113105/v1.14.0-gcb84623",
+      "beta_version": "20231107-163903/v1.14.1-rc1-g0617c15"
     },
     "ram_total": 52456,
-    "ram_free": 39444,
+    "ram_free": 40384,
     "fs_size": 233681,
     "fs_free": 162146,
-    "uptime": 3
+    "uptime": 18
   },
   "components": [],
   "cfg_rev": 0,

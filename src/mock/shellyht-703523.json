@@ -29,7 +29,7 @@
       "dns": null
     },
     "wifi_sta1": {
-      "enabled": false,
+      "enabled": true,
       "ssid": "",
       "ipv4_method": "dhcp",
       "ip": null,
@@ -53,7 +53,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683"
+      "peer": ""
     },
     "sntp": {
       "server": "time.google.com",
@@ -76,17 +76,17 @@
     },
     "cloud": {
       "enabled": true,
-      "connected": true
+      "connected": false
     },
     "timezone": null,
     "lat": null,
     "lng": null,
     "tzautodetect": true,
-    "tz_utc_offset": 7200,
+    "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "22:25",
-    "unixtime": 1744748717,
+    "time": "",
+    "unixtime": 0,
     "debug_enable": false,
     "allow_cross_origin": true,
     "actions": {
@@ -110,19 +110,19 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.176",
-      "rssi": -51
+      "ip": "192.168.70.15",
+      "rssi": -57
     },
     "cloud": {
       "enabled": true,
-      "connected": true
+      "connected": false
     },
     "mqtt": {
       "connected": false
     },
-    "time": "22:25",
-    "unixtime": 1744748717,
-    "serial": 2,
+    "time": "",
+    "unixtime": 0,
+    "serial": 1,
     "has_update": false,
     "mac": "C8C9A3703523",
     "cfg_changed_cnt": 0,
@@ -131,35 +131,34 @@
     },
     "is_valid": true,
     "tmp": {
-      "value": 21.75,
+      "value": 24.88,
       "units": "C",
-      "tC": 21.75,
-      "tF": 71.15,
+      "tC": 24.88,
+      "tF": 76.78,
       "is_valid": true
     },
     "hum": {
-      "value": 62.5,
+      "value": 36,
       "is_valid": true
     },
     "bat": {
       "value": 100,
-      "voltage": 2.98
+      "voltage": 3.02
     },
     "act_reasons": ["sensor"],
     "connect_retries": 0,
     "sensor_error": 0,
     "update": {
-      "status": "idle",
+      "status": "unknown",
       "has_update": false,
-      "new_version": "20230913-112531/v1.14.0-gcb84623",
-      "old_version": "20230913-112531/v1.14.0-gcb84623",
-      "beta_version": "20231107-162243/v1.14.1-rc1-g0617c15"
+      "new_version": "",
+      "old_version": "20230913-112531/v1.14.0-gcb84623"
     },
     "ram_total": 52384,
-    "ram_free": 40868,
+    "ram_free": 35088,
     "fs_size": 233681,
     "fs_free": 156122,
-    "uptime": 17
+    "uptime": 3
   },
   "components": [],
   "cfg_rev": 0,

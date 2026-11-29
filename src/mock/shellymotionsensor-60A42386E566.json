@@ -62,7 +62,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 3600,
-      "peer": "192.168.1.20:5683"
+      "peer": "192.168.69.110:5683"
     },
     "timezone": null,
     "lat": null,
@@ -71,7 +71,7 @@
     "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "14:50",
+    "time": "13:39",
     "sleep_time": 0,
     "motion": {
       "sensitivity": 50,
@@ -100,8 +100,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.245",
-      "rssi": -42
+      "ip": "192.168.70.10",
+      "rssi": -47
     },
     "cloud": {
       "enabled": true,
@@ -110,31 +110,31 @@
     "mqtt": {
       "connected": false
     },
-    "time": "14:50",
-    "unixtime": 1741441820,
-    "serial": 2005,
+    "time": "13:39",
+    "unixtime": 1795955980,
+    "serial": 20,
     "has_update": false,
     "mac": "60A42386E566",
-    "cfg_changed_cnt": 4,
+    "cfg_changed_cnt": 5,
     "actions_stats": {
       "skipped": 0
     },
     "sleep_time": 0,
     "lux": {
-      "value": 1756,
+      "value": 736,
       "illumination": "bright",
       "is_valid": true
     },
     "sensor": {
       "vibration": false,
       "motion": false,
-      "timestamp": 1741441734,
+      "timestamp": 1795954073,
       "active": true,
       "is_valid": true
     },
     "bat": {
-      "value": 44,
-      "voltage": 3.492
+      "value": 100,
+      "voltage": 4.162
     },
     "charger": false,
     "update": {
@@ -147,8 +147,8 @@
     "ram_total": 97280,
     "ram_free": 22728,
     "fs_size": 65536,
-    "fs_free": 59396,
-    "uptime": 4389877,
+    "fs_free": 59420,
+    "uptime": 6910,
     "fw_info": {
       "device": "shellymotionsensor-60A42386E566",
       "fw": "20240619-130804/v2.2.4@ee290818"

@@ -45,7 +45,7 @@ describe('Shelly gen 2 devices test', () => {
   let device: ShellyDevice | undefined;
   let id: string;
 
-  const firmwareGen2 = '1.7.5-g9979d16';
+  const firmwareGen2 = '1.7.6-g01e9e18';
 
   beforeAll(() => {
     //
@@ -79,7 +79,7 @@ describe('Shelly gen 2 devices test', () => {
     expect(device.model).toBe('SNDC-0D4P10WW');
     expect(device.mac).toBe('A0A3B35C7024');
     expect(device.id).toBe(id);
-    expect(device.firmware).toBe(firmwareGen2);
+    expect(device.firmware).toBe('2.0.3-g4601943');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe('rgb');
@@ -263,7 +263,7 @@ describe('Shelly gen 2 devices test', () => {
     expect(device.model).toBe('SAWD-0A1XX10EU1');
     expect(device.mac).toBe('00082261E102');
     expect(device.id).toBe(id);
-    expect(device.firmware).toBe('2.6.2-06f6da23');
+    expect(device.firmware).toBe('2.8.5-9f477cfd4');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe(undefined);
@@ -334,7 +334,7 @@ describe('Shelly gen 2 devices test', () => {
     expect(device.model).toBe('SAWD-0A1XX10EU1');
     expect(device.mac).toBe('00082261E102');
     expect(device.id).toBe(id);
-    expect(device.firmware).toBe('2.2.1-eb899af6');
+    expect(device.firmware).toBe('2.8.5-9f477cfd4');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe(undefined);
@@ -393,7 +393,7 @@ describe('Shelly gen 2 devices test', () => {
     expect(device.getComponent('thermostat:0')?.hasProperty('target_C')).toBe(true);
     expect(device.getComponent('thermostat:0')?.hasProperty('current_C')).toBe(true);
     expect(device.getComponent('thermostat:0')?.getValue('target_C')).toBe(25);
-    expect(device.getComponent('thermostat:0')?.getValue('current_C')).toBe(22.9);
+    expect(device.getComponent('thermostat:0')?.getValue('current_C')).toBe(27.4);
     expect(device.getComponent('thermostat:0')?.getValue('type')).toBe('heating');
 
     expect(await device.fetchUpdate()).not.toBeNull();
@@ -587,7 +587,7 @@ describe('Shelly gen 2 devices test', () => {
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe(undefined);
-    expect(device.name).toBe('PlugS Plus');
+    expect(device.name).toBe('Guest room Shelly main plug');
     expect(device.hasUpdate).toBe(false);
     expect(device.lastseen).not.toBe(0);
     expect(device.online).toBe(true);
@@ -667,7 +667,7 @@ describe('Shelly gen 2 devices test', () => {
     expect(device.model).toBe('SNSN-0031Z');
     expect(device.mac).toBe('E08CFE8BD798');
     expect(device.id).toBe(id);
-    expect(device.firmware).toBe('1.7.5-g9979d16');
+    expect(device.firmware).toBe('2.0.3-g4601943');
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(2);
     expect(device.profile).toBe(undefined);

@@ -3,11 +3,11 @@
     "name": "BLU Gateway Plus I",
     "id": "shellyblugw-b0b21cfaad18",
     "mac": "B0B21CFAAD18",
-    "slot": 0,
+    "slot": 1,
     "model": "SNGW-BT01",
     "gen": 2,
-    "fw_id": "20260311-095832/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143004/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "BluGw",
     "auth_en": false,
     "auth_domain": null,
@@ -44,7 +44,7 @@
       "device": {
         "name": "BLU Gateway Plus I",
         "mac": "B0B21CFAAD18",
-        "fw_id": "20260311-095832/1.7.5-g9979d16",
+        "fw_id": "20261026-143004/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false
       },
@@ -64,13 +64,13 @@
       },
       "ui_data": {},
       "rpc_udp": {
-        "dst_addr": "192.168.1.20:8585",
+        "dst_addr": "192.168.69.100:8585",
         "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 30
+      "cfg_rev": 32
     },
     "wifi": {
       "ap": {
@@ -124,37 +124,37 @@
     "sys": {
       "mac": "B0B21CFAAD18",
       "restart_required": false,
-      "time": "13:16",
-      "unixtime": 1779362195,
-      "last_sync_ts": 1779361254,
-      "uptime": 1049008,
-      "ram_size": 266628,
-      "ram_free": 113008,
-      "ram_min_free": 92636,
+      "time": "13:38",
+      "unixtime": 1795955889,
+      "last_sync_ts": 1795954177,
+      "uptime": 500540,
+      "ram_size": 266448,
+      "ram_free": 110464,
+      "ram_min_free": 76804,
       "fs_size": 393216,
       "fs_free": 143360,
-      "cfg_rev": 30,
+      "cfg_rev": 32,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 48,
+      "btrelay_rev": 54,
       "available_updates": {},
       "reset_reason": 1,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.68",
+      "sta_ip": "192.168.68.94",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -63
+      "rssi": -62
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 30,
+  "cfg_rev": 32,
   "offset": 0,
   "total": 0
 }

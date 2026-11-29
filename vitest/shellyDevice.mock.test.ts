@@ -45,7 +45,7 @@ describe('Shelly devices test', () => {
   const shelly = new Shelly(log, 'admin', 'tango');
 
   const firmwareGen1 = 'v1.14.0-gcb84623';
-  const firmwareGen2 = '1.7.5-g9979d16';
+  const firmwareGen2 = '1.7.6-g01e9e18';
   const firmwareGen3 = '1.5.0-g0087a06';
   const firmwareGen4 = '1.6.2-gc8a76e2';
 
@@ -329,9 +329,9 @@ describe('Shelly devices test', () => {
 
       const battery = device.getComponent('battery');
       expect(battery).not.toBeUndefined();
-      expect(battery?.getValue('level')).toBe(85);
-      expect(battery?.getValue('charging')).toBe(false);
-      expect(battery?.getValue('voltage')).toBe(4.07);
+      expect(battery?.getValue('level')).toBe(35);
+      expect(battery?.getValue('charging')).toBe(true);
+      expect(battery?.getValue('voltage')).toBe(3.62);
 
       if (device) device.destroy();
     });
@@ -350,8 +350,8 @@ describe('Shelly devices test', () => {
       expect(input).not.toBeUndefined();
       expect(input?.getValue('input')).toBe(0);
       expect(input?.getValue('name')).toBe(null);
-      expect(input?.getValue('event')).toBe('S');
-      expect(input?.getValue('event_cnt')).toBe(304);
+      expect(input?.getValue('event')).toBe('');
+      expect(input?.getValue('event_cnt')).toBe(27);
 
       device.destroy();
     });

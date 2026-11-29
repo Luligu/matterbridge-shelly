@@ -6,16 +6,16 @@
     "slot": 1,
     "model": "SPSW-104PE16EU",
     "gen": 2,
-    "fw_id": "20260311-095905/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150459/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "Pro4PM",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -33,6 +33,38 @@
       "netmask": null,
       "gw": null,
       "nameserver": null
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:1": {
+      "id": 1,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:2": {
+      "id": 2,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:3": {
+      "id": 3,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "input:0": {
       "id": 0,
@@ -92,12 +124,18 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "switch:1": {
       "id": 1,
@@ -109,12 +147,18 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "switch:2": {
       "id": 2,
@@ -126,12 +170,18 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "switch:3": {
       "id": 3,
@@ -143,20 +193,28 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "sys": {
       "device": {
         "name": "4PM Pro",
         "mac": "34987A67D7D0",
-        "fw_id": "20260311-095905/1.7.5-g9979d16",
+        "fw_id": "20261109-150459/2.2.0-g7968dca",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -166,6 +224,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -180,7 +241,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 32
+      "cfg_rev": 40
     },
     "ui": {
       "idle_brightness": 100
@@ -226,16 +287,29 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "34:98:7a:67:d7:d2,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": true
     },
     "eth": {
       "ip": null,
       "ip6": null
+    },
+    "infino:0": {
+      "id": 0
+    },
+    "infino:1": {
+      "id": 1
+    },
+    "infino:2": {
+      "id": 2
+    },
+    "infino:3": {
+      "id": 3
     },
     "input:0": {
       "id": 0,
@@ -259,133 +333,170 @@
     },
     "switch:0": {
       "id": 0,
-      "source": "init",
+      "source": "SHC",
+      "tag": null,
       "output": true,
-      "apower": 20.7,
-      "voltage": 232.6,
+      "apower": 21.1,
+      "voltage": 234.2,
       "freq": 50,
-      "current": 0.185,
-      "pf": 0.49,
+      "current": 0.187,
+      "pf": 0.48,
       "aenergy": {
-        "total": 282212.208,
-        "by_minute": [356.924, 358.003, 357.914],
-        "minute_ts": 1779361620
+        "total": 331083.438,
+        "by_minute": [360.842, 361.019, 360.945],
+        "minute_ts": 1795955880
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361620
+        "minute_ts": 1795955880
+      },
+      "counts": {
+        "on_time": 2229390,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 57.4,
-        "tF": 135.4
+        "tC": 54.4,
+        "tF": 129.9
       }
     },
     "switch:1": {
       "id": 1,
-      "source": "init",
+      "source": "SHC",
+      "tag": null,
       "output": true,
-      "apower": 6.3,
-      "voltage": 232.5,
+      "apower": 6.5,
+      "voltage": 234.2,
       "freq": 50,
-      "current": 0.064,
-      "pf": 0.63,
+      "current": 0.068,
+      "pf": 0.4,
       "aenergy": {
-        "total": 97722.261,
-        "by_minute": [107.155, 107.39, 107.361],
-        "minute_ts": 1779361620
+        "total": 112583.271,
+        "by_minute": [109.843, 109.579, 109.035],
+        "minute_ts": 1795955880
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361620
+        "minute_ts": 1795955880
+      },
+      "counts": {
+        "on_time": 2229390,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 57.4,
-        "tF": 135.4
+        "tC": 54.4,
+        "tF": 129.9
       }
     },
     "switch:2": {
       "id": 2,
-      "source": "init",
+      "source": "SHC",
+      "tag": null,
       "output": true,
-      "apower": 4.5,
-      "voltage": 230.6,
+      "apower": 3.3,
+      "voltage": 232.1,
       "freq": 50,
-      "current": 0.054,
-      "pf": 0.59,
+      "current": 0.049,
+      "pf": 0.29,
       "aenergy": {
-        "total": 61354.393,
-        "by_minute": [69.63, 70.133, 70.133],
-        "minute_ts": 1779361620
+        "total": 70920.85,
+        "by_minute": [69.763, 70.074, 70.399],
+        "minute_ts": 1795955880
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361620
+        "minute_ts": 1795955880
+      },
+      "counts": {
+        "on_time": 2229390,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 57.4,
-        "tF": 135.4
+        "tC": 54.4,
+        "tF": 129.9
       }
     },
     "switch:3": {
       "id": 3,
-      "source": "init",
+      "source": "SHC",
+      "tag": null,
       "output": true,
       "apower": 2.5,
-      "voltage": 230.6,
+      "voltage": 232.2,
       "freq": 50,
       "current": 0.04,
-      "pf": 0.26,
+      "pf": 0.27,
       "aenergy": {
-        "total": 36615.633,
-        "by_minute": [41.683, 42.256, 42.213],
-        "minute_ts": 1779361620
+        "total": 42525.873,
+        "by_minute": [43.401, 43.287, 43.416],
+        "minute_ts": 1795955880
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361620
+        "minute_ts": 1795955880
+      },
+      "counts": {
+        "on_time": 2229390,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 57.4,
-        "tF": 135.4
+        "tC": 54.4,
+        "tF": 129.9
       }
     },
     "sys": {
       "mac": "34987A67D7D0",
       "restart_required": false,
-      "time": "13:07",
-      "unixtime": 1779361623,
-      "last_sync_ts": 1779361113,
-      "uptime": 3732928,
-      "ram_size": 245180,
-      "ram_free": 84364,
-      "ram_min_free": 40112,
-      "fs_size": 524288,
-      "fs_free": 172032,
-      "cfg_rev": 32,
+      "time": "13:38",
+      "unixtime": 1795955899,
+      "last_sync_ts": 1795955102,
+      "uptime": 1207661,
+      "ram_size": 262256,
+      "ram_free": 62272,
+      "ram_min_free": 6696,
+      "fs_size": 917504,
+      "fs_free": 405504,
+      "cfg_rev": 40,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 1,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "available_updates": {},
+      "reset_reason": 4,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "ui": {},
     "wifi": {
-      "sta_ip": "192.168.68.88",
+      "sta_ip": "192.168.68.52",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -55,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -65,
       "sta_ip6": ["fe80::3698:7aff:fe67:d7d0", "fd78:cbf8:4939:46e2:3698:7aff:fe67:d7d0"]
     },
     "ws": {
@@ -393,7 +504,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 32,
+  "cfg_rev": 40,
   "offset": 0,
   "total": 0
 }

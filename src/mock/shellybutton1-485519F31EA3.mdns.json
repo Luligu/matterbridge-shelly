@@ -57,7 +57,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.1.233"
+      "data": "192.168.70.13"
     },
     {
       "name": "shellybutton1-485519F31EA3.local",
