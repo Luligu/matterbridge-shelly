@@ -38,6 +38,7 @@ If you like this project and find it useful, please consider giving it a star on
 
 - [wsClient]: Log the code and message of a WebSocket error response instead of `[object Object]` in the frontend log.
 - [shellyDevice]: Log `Updated cache file` for a sleepy device only when the cache is saved, and log when the device does not answer or the save fails.
+- [shellyDevice]: Log a warning instead of two errors when a gen 2+ device (i.e. the Wall Display) has no `rpc_udp` in its `sys` component.
 - [tags]: Add a distinct number tagList to the temperature and humidity endpoints, including the add-on peripherals (e.g. `temperature:100` and `temperature:101`), to fix the missing `TAGLIST` conformance on generated sibling endpoints.
 
 ### Changed
