@@ -973,13 +973,15 @@ export class ShellyDevice extends EventEmitter<ShellyDeviceEvents> {
         try {
           device.lastFetched = Date.now();
           const awaken = await ShellyDevice.create(shelly, log, device.host, device.port);
-          // v8 ignore else
           if (awaken) {
             if (device.gen === 1 && cached) void shelly.coapServer.registerDevice(device.host, device.id, false); // No await to register device for CoIoT updates
-            await awaken.saveDevicePayloads(shelly.dataPath);
+            const saved = await awaken.saveDevicePayloads(shelly.dataPath);
             awaken.destroy();
+            if (saved) log.debug(`Updated cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db}`);
+            else log.debug(`Failed to update cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db}`);
+          } else {
+            log.debug(`Cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db} not updated: the device did not answer`);
           }
-          log.debug(`Updated cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db}`);
         } catch (error) {
           log.debug(`Error saving device cache ${hk}${device.id}${db} host ${zb}${device.host}${db}: ${getErrorMessage(error)}`);
         }
