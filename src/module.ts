@@ -1169,8 +1169,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           }
         } else if (component.name === 'Temperature') {
           const tempComponent = device.getComponent(key);
+          const tagList = this.addTagList(component);
           if (tempComponent?.hasProperty('value') && isValidNumber(tempComponent.getValue('value'))) {
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [temperatureSensor], [], undefined, config.debug);
+            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [temperatureSensor], [], tagList ? { tagList } : undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
             const matterTemp = Math.min(Math.max(Math.round((tempComponent.getValue('value') as number) * 100), -10000), 10000);
             child.createDefaultTemperatureMeasurementClusterServer(matterTemp);
@@ -1179,7 +1180,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               shellyUpdateHandler(this, mbDevice, device, component, property, value);
             });
           } else if (tempComponent?.hasProperty('tC') && isValidNumber(tempComponent.getValue('tC'), -100, 100)) {
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [temperatureSensor], [], undefined, config.debug);
+            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [temperatureSensor], [], tagList ? { tagList } : undefined, config.debug);
             const matterTemp = Math.min(Math.max(Math.round((tempComponent.getValue('tC') as number) * 100), -10000), 10000);
             child.createDefaultTemperatureMeasurementClusterServer(matterTemp);
             child.log.logName = `${device.name} ${key}`;
@@ -1190,8 +1191,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           }
         } else if (component.name === 'Humidity') {
           const humidityComponent = device.getComponent(key);
+          const tagList = this.addTagList(component);
           if (humidityComponent?.hasProperty('value') && isValidNumber(humidityComponent.getValue('value'), 0, 100)) {
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [humiditySensor], [], undefined, config.debug);
+            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [humiditySensor], [], tagList ? { tagList } : undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
             const matterHumidity = Math.min(Math.max(Math.round((humidityComponent.getValue('value') as number) * 100), 0), 10000);
             child.createDefaultRelativeHumidityMeasurementClusterServer(matterHumidity);
@@ -1201,7 +1203,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             });
           }
           if (humidityComponent?.hasProperty('rh') && isValidNumber(humidityComponent.getValue('rh'), 0, 100)) {
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [humiditySensor], [], undefined, config.debug);
+            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [humiditySensor], [], tagList ? { tagList } : undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
             const matterHumidity = Math.min(Math.max(Math.round((humidityComponent.getValue('rh') as number) * 100), 0), 10000);
             child.createDefaultRelativeHumidityMeasurementClusterServer(matterHumidity);
@@ -2017,14 +2019,13 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
 
   private addTagList(component: ShellyComponent): Semtag[] | undefined {
     // if (this.matterbridge.edge) return undefined;
-    // Add the tagList to the descriptor cluster
-    let tagList: Semtag | undefined;
-    if (component.index === 0) tagList = { mfgCode: null, namespaceId: CommonNumberTag.Zero.namespaceId, tag: CommonNumberTag.Zero.tag, label: component.id };
-    else if (component.index === 1) tagList = { mfgCode: null, namespaceId: CommonNumberTag.One.namespaceId, tag: CommonNumberTag.One.tag, label: component.id };
-    else if (component.index === 2) tagList = { mfgCode: null, namespaceId: CommonNumberTag.Two.namespaceId, tag: CommonNumberTag.Two.tag, label: component.id };
-    else if (component.index === 3) tagList = { mfgCode: null, namespaceId: CommonNumberTag.Three.namespaceId, tag: CommonNumberTag.Three.tag, label: component.id };
-    else if (component.index === 4) tagList = getSemtag(CommonNumberTag.Four, component.id);
-    return tagList ? [tagList] : undefined;
+    // Add the tagList to the descriptor cluster: components 0-4 use their index (switch:0 → Zero),
+    // add-on peripherals start at index 100 (temperature:100 → Zero, temperature:101 → One)
+    let number: number | undefined;
+    if (component.index >= 0 && component.index <= 4) number = component.index;
+    else if (component.index >= 100 && component.index <= 130) number = component.index - 100;
+    const semtag = number === undefined ? undefined : Object.values(CommonNumberTag).find((tag) => tag.tag === number);
+    return semtag ? [getSemtag(semtag, component.id)] : undefined;
   }
 
   private hasElectricalMeasurements(shelly: ShellyDevice, component: ShellyComponent): boolean {

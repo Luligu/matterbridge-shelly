@@ -803,9 +803,10 @@ export class ShellyDevice extends EventEmitter<ShellyDeviceEvents> {
     // For gen 2+ check if rpc over udp is enabled and set correctly
     if (device.gen >= 2) {
       const ipv4 = shelly.ipv4Address;
-      const rpc = device.getComponent('sys')?.getValue('rpc_udp') as { dst_addr: string | null; listen_port: number | null } | undefined;
+      // Some devices (i.e. the Wall Display) have no rpc_udp in sys: use getProperty to avoid the getValue error log
+      const rpc = device.getComponent('sys')?.getProperty('rpc_udp')?.value as { dst_addr: string | null; listen_port: number | null } | undefined;
       if (rpc === undefined) {
-        log.error(`RPC over UDP sys component not found for device ${dn}${device.name}${er} id ${hk}${device.id}${er}.`);
+        log.warn(`RPC over UDP sys component not found for device ${dn}${device.name}${wr} id ${hk}${device.id}${wr}.`);
       }
       if (rpc && rpc.dst_addr !== null && rpc.listen_port !== null && (rpc.dst_addr !== ipv4 + ':8585' || rpc.listen_port !== 8585)) {
         log.warn(
@@ -973,13 +974,15 @@ export class ShellyDevice extends EventEmitter<ShellyDeviceEvents> {
         try {
           device.lastFetched = Date.now();
           const awaken = await ShellyDevice.create(shelly, log, device.host, device.port);
-          // v8 ignore else
           if (awaken) {
             if (device.gen === 1 && cached) void shelly.coapServer.registerDevice(device.host, device.id, false); // No await to register device for CoIoT updates
-            await awaken.saveDevicePayloads(shelly.dataPath);
+            const saved = await awaken.saveDevicePayloads(shelly.dataPath);
             awaken.destroy();
+            if (saved) log.debug(`Updated cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db}`);
+            else log.debug(`Failed to update cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db}`);
+          } else {
+            log.debug(`Cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db} not updated: the device did not answer`);
           }
-          log.debug(`Updated cache file for sleepy device ${hk}${device.id}${db} host ${zb}${device.host}${db}`);
         } catch (error) {
           log.debug(`Error saving device cache ${hk}${device.id}${db} host ${zb}${device.host}${db}: ${getErrorMessage(error)}`);
         }

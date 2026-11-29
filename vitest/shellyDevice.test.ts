@@ -1350,10 +1350,36 @@ describe('Shelly devices test', () => {
     device.sleepMode = true;
     device.cached = cached;
     device.gen = 1;
-    createSpy.mockImplementationOnce(async () => ({ gen: 1, saveDevicePayloads: vi.fn(), destroy: vi.fn() }) as any);
+    createSpy.mockImplementationOnce(async () => ({ gen: 1, saveDevicePayloads: vi.fn(async () => true), destroy: vi.fn() }) as any);
     device.emit('awake');
     await wait(100); // Wait for async operations
     expect(createSpy).toHaveBeenCalled();
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Updated cache file for sleepy device'));
+
+    device.destroy();
+  });
+
+  test('awake event should not log a cache update when saving fails or the device does not answer', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shelly2pmg3-34CDB0770C4C.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.sleepMode = true;
+
+    // The device answers but the payloads are not saved
+    vi.clearAllMocks();
+    createSpy.mockImplementationOnce(async () => ({ gen: 1, saveDevicePayloads: vi.fn(async () => false), destroy: vi.fn() }) as any);
+    device.emit('awake');
+    await wait(100); // Wait for async operations
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Failed to update cache file for sleepy device'));
+    expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Updated cache file for sleepy device'));
+
+    // The device went back to sleep before answering
+    vi.clearAllMocks();
+    createSpy.mockImplementationOnce(async () => {});
+    device.emit('awake');
+    await wait(100); // Wait for async operations
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('not updated: the device did not answer'));
+    expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Updated cache file for sleepy device'));
 
     device.destroy();
   });
