@@ -42,6 +42,10 @@ If you like this project and find it useful, please consider giving it a star on
 - [shelly]: Verified `Wall Display firmware 2.8.5`.
 - [test]: Refresh the device fixtures from the device cache and point the Bulb Duo tests to the new device.
 
+### Changed
+
+- [agents]: Update `AGENTS.md` to v.1.0.13.
+
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
 ## [2.8.3] - 2026-11-29
