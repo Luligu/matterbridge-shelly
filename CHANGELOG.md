@@ -37,6 +37,7 @@ If you like this project and find it useful, please consider giving it a star on
 ### Fixed
 
 - [wsClient]: Log the code and message of a WebSocket error response instead of `[object Object]` in the frontend log.
+- [tags]: Add a distinct number tagList to the temperature and humidity endpoints, including the add-on peripherals (e.g. `temperature:100` and `temperature:101`), to fix the missing `TAGLIST` conformance on generated sibling endpoints.
 
 ### Changed
 

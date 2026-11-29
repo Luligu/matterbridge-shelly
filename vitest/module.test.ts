@@ -1325,6 +1325,53 @@ describe('ShellyPlatform', () => {
     shellyPlusRgbwPm.destroy();
   });
 
+  it('should add a distinct tagList to the add-on temperature and humidity endpoints', async () => {
+    expect(shellyPlatform).toBeDefined();
+    shellyPlatform.config.enableMdnsDiscover = false;
+    shellyPlatform.config.inputMomentaryList = [];
+
+    await shellyPlatform.onStart('Test reason');
+
+    // Shelly 1 Gen3 with two DS18B20 probes on the add-on: two sibling temperatureSensor endpoints
+    const shelly1Gen3 = await ShellyDevice.create(shelly, (shellyPlatform as any).log, path.join('src', 'mock', 'shelly1g3-DCDA0CDEEC20.json'));
+    expect(shelly1Gen3).not.toBeUndefined();
+    if (!shelly1Gen3) return;
+    await shelly.addDevice(shelly1Gen3);
+    await waitBridged(shelly1Gen3);
+    const device1 = shellyPlatform.bridgedDevices.get('shelly1g3-DCDA0CDEEC20');
+    expect(device1).toBeDefined();
+    if (!device1) return;
+    for (const [key, tag] of [
+      ['temperature:100', 0],
+      ['temperature:101', 1],
+    ] as const) {
+      const child = device1.getChildEndpointById(key);
+      expect(child).toBeDefined();
+      expect(featuresFor(child!, 'descriptor')).toEqual({ tagList: true });
+      expect(child?.getAttribute('Descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: 7, tag, label: key }]);
+    }
+    cleanup();
+    shelly1Gen3.destroy();
+
+    // Shelly Plus i4 with a DHT22 on the add-on: temperature:100 and humidity:100
+    const shellyPlusI4 = await ShellyDevice.create(shelly, (shellyPlatform as any).log, path.join('src', 'mock', 'shellyplusi4-CC7B5C8AEA2C.json'));
+    expect(shellyPlusI4).not.toBeUndefined();
+    if (!shellyPlusI4) return;
+    await shelly.addDevice(shellyPlusI4);
+    await waitBridged(shellyPlusI4);
+    const device2 = shellyPlatform.bridgedDevices.get('shellyplusi4-CC7B5C8AEA2C');
+    expect(device2).toBeDefined();
+    if (!device2) return;
+    for (const key of ['temperature:100', 'humidity:100']) {
+      const child = device2.getChildEndpointById(key);
+      expect(child).toBeDefined();
+      expect(featuresFor(child!, 'descriptor')).toEqual({ tagList: true });
+      expect(child?.getAttribute('Descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: 7, tag: 0, label: key }]);
+    }
+    cleanup();
+    shellyPlusI4.destroy();
+  });
+
   it('should add shelly2pmg3 mode cover', async () => {
     expect(shellyPlatform).toBeDefined();
     shellyPlatform.config.enableMdnsDiscover = false;
