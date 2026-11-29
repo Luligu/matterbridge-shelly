@@ -321,17 +321,57 @@ describe('ShellyPlatform', () => {
       log: { info: vi.fn() },
       logDevice: vi.fn(),
       getComponentNames: vi.fn(() => ['Sys']),
-      *[Symbol.iterator]() {},
+      *[Symbol.iterator](): Generator<never> {},
     });
     const invalidCases: [string, (device: any) => void][] = [
-      ['name', (device) => (device.name = '')],
-      ['id', (device) => (device.id = '')],
-      ['host', (device) => (device.host = '')],
-      ['generation', (device) => (device.gen = 0)],
-      ['mac', (device) => (device.mac = '')],
-      ['model', (device) => (device.model = '')],
-      ['firmware', (device) => (device.firmware = '')],
-      ['components', (device) => device.getComponentNames.mockReturnValue([])],
+      [
+        'name',
+        (device): void => {
+          device.name = '';
+        },
+      ],
+      [
+        'id',
+        (device): void => {
+          device.id = '';
+        },
+      ],
+      [
+        'host',
+        (device): void => {
+          device.host = '';
+        },
+      ],
+      [
+        'generation',
+        (device): void => {
+          device.gen = 0;
+        },
+      ],
+      [
+        'mac',
+        (device): void => {
+          device.mac = '';
+        },
+      ],
+      [
+        'model',
+        (device): void => {
+          device.model = '';
+        },
+      ],
+      [
+        'firmware',
+        (device): void => {
+          device.firmware = '';
+        },
+      ],
+      [
+        'components',
+        (device): void => {
+          device.getComponentNames.mockReturnValue([]);
+        },
+      ],
     ];
 
     for (const [, invalidate] of invalidCases) {

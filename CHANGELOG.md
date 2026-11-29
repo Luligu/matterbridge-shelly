@@ -34,6 +34,30 @@ If you like this project and find it useful, please consider giving it a star on
 
 ## [2.8.3] - Dev branch
 
+### Changed
+
+- [package]: Bump `node-ansi-logger` to v.3.3.3.
+- [package]: Bump `node-persist-manager` to v.2.1.3.
+- [package]: Bump `ws` to v.8.23.1.
+- [package]: Bump `@types/node` to v.26.6.11.
+- [package]: Bump `@vitest/coverage-v8` to v.5.1.2.
+- [package]: Bump `oxfmt` to v.0.80.0.
+- [package]: Bump `oxlint` to v.1.95.0.
+- [package]: Bump `oxlint-tsgolint` to v.7.0.2009.
+- [package]: Bump `vitest` to v.5.1.2.
+- [agents]: Update `.agents/rules/chip-tests.instructions.md`, `.claude/rules/chip-tests/chip-tests.instructions.md` and `.github/instructions/chip-tests/chip-tests.instructions.md` to v.1.0.1.
+- [config]: Remove `.github/agents/matterbridge.agent.md`.
+- [config]: Update `.oxlintrc.json` to v.1.2.1.
+- [agents]: Update `AGENTS.md` to v.1.0.12.
+- [config]: Update `SHARED-AGENTS.md` to v.1.0.0.
+- [scripts]: Update `scripts/downloads.mjs` to v.2.3.0.
+- [scripts]: Update `scripts/prepublish-clean.mjs` to v.2.2.1.
+- [test]: Add explicit return types in `vitest/module.test.ts`.
+- [config]: Add `.github/agents/matterbridge-no-delegate.agent.md` v.1.0.0.
+- [config]: Add `.github/agents/matterbridge-orchestrator.agent.md` v.1.0.1.
+- [workflows]: Add `.github/workflows/badges.yml`.
+- [scripts]: Add `scripts/badges.mjs` to v.1.0.1.
+
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
 ## [2.8.2] - 2026-11-14
@@ -109,7 +133,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [vscode]: Update `.vscode/tasks.json`: pack local sources and download Docker installer scripts before running them.
 - [scripts]: Update `scripts/git-sync-dev.mjs` to v.2.1.0: guard against overwriting remote dev commits.
 - [scripts]: Update `scripts/prepublish-clean.mjs` to v.2.2.0: remove development fields from `package.json`, preserving indentation and line endings.
-- [package]: Delegate development-field removal in `prepublishOnly` to `scripts/prepublish-clean.mjs`.
+- [package]: Delegate development-field removal in `prepublishOnly` to `scripts/prepublish-clean.mjs` to v.2.2.1.
 - [package]: Bump `@types/node` to v.26.6.6.
 - [package]: Bump `oxfmt` to v.0.75.0.
 - [package]: Bump `oxlint` to v.1.90.0.
