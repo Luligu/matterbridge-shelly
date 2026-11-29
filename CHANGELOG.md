@@ -34,6 +34,14 @@ If you like this project and find it useful, please consider giving it a star on
 
 ## [2.8.4] - Dev branch
 
+### Added
+
+- [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).
+- [shelly]: Verified `firmware 2.0.3` (Flood Gen4, H&T Gen3, Plus RGBW PM, Plus Smoke).
+- [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
+- [shelly]: Verified `Wall Display firmware 2.8.5`.
+- [test]: Refresh the device fixtures from the device cache and point the Bulb Duo tests to the new device.
+
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
 ## [2.8.3] - 2026-11-29
