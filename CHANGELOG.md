@@ -60,7 +60,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [test]: Add explicit return types in `vitest/module.test.ts`.
 - [config]: Add `.github/agents/matterbridge-no-delegate.agent.md` v.1.0.0.
 - [config]: Add `.github/agents/matterbridge-orchestrator.agent.md` v.1.0.1.
-- [workflows]: Add `.github/workflows/badges.yml`.
+- [workflows]: Add `.github/workflows/badges.yml`, skipped when the `GIST_ID` variable or the `GIST_TOKEN` secret is not set.
 - [scripts]: Add `scripts/badges.mjs` to v.1.0.1.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
