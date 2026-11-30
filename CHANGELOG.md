@@ -40,7 +40,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [shelly]: Verified `firmware 2.0.3` (Flood Gen4, H&T Gen3, Plus RGBW PM, Plus Smoke).
 - [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
 - [shelly]: Verified `Wall Display firmware 2.8.5`.
-- [test]: Refresh the device fixtures from the device cache and point the Bulb Duo tests to the new device.
+- [test]: Refresh the device fixtures.
 
 ### Changed
 
