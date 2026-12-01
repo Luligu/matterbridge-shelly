@@ -48,6 +48,8 @@ If you like this project and find it useful, please consider giving it a star on
 ### Changed
 
 - [agents]: Update `AGENTS.md` to v.1.0.13.
+- [package]: Bump `oxfmt` to v.0.81.0.
+- [package]: Bump `oxlint` to v.1.96.0.
 
 ### Fixed
 
