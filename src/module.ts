@@ -182,9 +182,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
     super(matterbridge, log, config);
 
     // Verify that Matterbridge is the correct version
-    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.0')) {
+    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.6')) {
       throw new Error(
-        `This plugin requires Matterbridge version >= "3.11.0". Please update Matterbridge from ${this.matterbridge.matterbridgeVersion} to the latest version in the frontend.`,
+        `This plugin requires Matterbridge version >= "3.11.6". Please update Matterbridge from ${this.matterbridge.matterbridgeVersion} to the latest version in the frontend.`,
       );
     }
 
@@ -1623,6 +1623,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
       this.changedDevices.set(device, device);
     }
     this.log.info(`Loaded ${CYAN}${this.changedDevices.size}${nf} changed Shelly devices from the storage`);
+    this.wssSendSnackbarMessage(`Loaded ${this.changedDevices.size} changed Shelly devices from the storage`);
 
     // Load the gateway Shelly devices from previous session
     const gatewayDevices = await this.nodeStorage.get<string[]>('GatewayDevices', []);
@@ -1634,6 +1635,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
       this.gatewayDevices.set(device, device);
     }
     this.log.info(`Loaded ${CYAN}${this.gatewayDevices.size}${nf} gateway Shelly devices from the storage`);
+    this.wssSendSnackbarMessage(`Loaded ${this.gatewayDevices.size} gateway Shelly devices from the storage`);
 
     // Add all stored devices
     if (this.config.enableStorageDiscover) {
@@ -1665,6 +1667,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         }
       }
       this.log.info(`Loaded from storage ${this.storedDevices.size} Shelly devices`);
+      this.wssSendSnackbarMessage(`Loaded ${this.storedDevices.size} Shelly devices from storage`);
       await this.saveStoredDevices();
     }
 

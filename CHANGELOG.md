@@ -32,7 +32,11 @@ If you like this project and find it useful, please consider giving it a star on
 
 ---
 
-## [2.8.4] - Dev branch
+## [2.9.0] - Dev branch
+
+### Breaking changes
+
+- [matterbridge]: Require matterbridge v.3.11.6.
 
 ### Added
 
