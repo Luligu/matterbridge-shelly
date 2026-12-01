@@ -40,6 +40,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [lnm]: Add a standalone `shelly-lnm` command to monitor LNM messages.
 - [udp]: Add a standalone `shelly-udp` command to monitor UDP RPC messages.
 - [coiot]: Add a standalone `shelly-coiot` command to monitor Shelly Gen 1 CoIoT messages, with `--request` to send multicast `/cit/d` requests.
+- [mdns]: Add a standalone `shelly-mdns` command to monitor the Shelly devices discovered with mDNS.
 - [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).
 - [shelly]: Verified `firmware 2.0.3` (Flood Gen4, H&T Gen3, Plus RGBW PM, Plus Smoke).
 - [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
@@ -50,6 +51,8 @@ If you like this project and find it useful, please consider giving it a star on
 
 - [coiot]: Use Matterbridge CoAP for Shelly Gen 1 CoIoT updates and queries, and rename `CoapServer` to `CoiotServer`.
 - [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
+- [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
+- [package]: Remove the `multicast-dns` and `@types/multicast-dns` dependencies.
 - [agents]: Update `AGENTS.md` to v.1.0.13.
 - [package]: Bump `oxfmt` to v.0.81.0.
 - [package]: Bump `oxlint` to v.1.96.0.

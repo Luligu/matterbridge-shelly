@@ -375,6 +375,14 @@
       "problemMatcher": []
     },
     {
+      "label": "Test: MdnsMonitor",
+      "type": "shell",
+      "command": "npx",
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/mdnsMonitor.ts", "vitest/mdnsMonitor.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
       "label": "Test: LnmServer",
       "type": "shell",
       "command": "npx",

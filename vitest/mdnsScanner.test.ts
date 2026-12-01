@@ -10,10 +10,10 @@ import type { RemoteInfo } from 'node:dgram';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { DnsClass, DnsRecordType, type MdnsMessage, type MdnsRecord } from 'matterbridge/dgram';
 import { AnsiLogger, CYAN, db, hk, idn, ign, LogLevel, rs } from 'matterbridge/logger';
 import { flushAsync } from 'matterbridge/test-utils';
 import { loggerLogSpy, setupTest } from 'matterbridge/test-utils/vitest';
-import type { ResponsePacket } from 'multicast-dns';
 import type { MockedFunction } from 'vitest';
 
 import { type DiscoveredDevice, type DiscoveredDeviceListener, MdnsScanner } from '../src/mdnsScanner.js';
@@ -34,6 +34,52 @@ function loadResponse(shellyId: string): any {
     // console.error(`Error loading response file ${responseFile}: ${err}`);
     return undefined;
   }
+}
+
+/**
+ * Converts a response or query packet in the legacy multicast-dns JSON format (the src/mock/*.mdns.json files) to a Matterbridge MdnsMessage.
+ *
+ * @param {any} packet - The legacy packet.
+ * @returns {MdnsMessage} The converted message.
+ */
+function toMdnsMessage(packet: any): MdnsMessage {
+  const toTxt = (data: unknown): string[] => {
+    if (Array.isArray(data)) return data.map((d) => d.toString());
+    return [String(data)];
+  };
+  const toRecord = (r: any): MdnsRecord => {
+    const type = DnsRecordType[r.type as keyof typeof DnsRecordType] ?? DnsRecordType.NULL;
+    const data = type === DnsRecordType.TXT ? toTxt(r.data) : r.data;
+    return { name: r.name, type, class: DnsClass.IN, cacheFlush: !!r.flush, ttl: r.ttl ?? 0, text: '', data } as MdnsRecord;
+  };
+  const questions = (packet.questions ?? []).map((q: any) => ({
+    name: q.name,
+    type: DnsRecordType[q.type as keyof typeof DnsRecordType],
+    class: DnsClass.IN,
+    unicastResponse: false,
+  }));
+  const answers = (packet.answers ?? []).map(toRecord);
+  const authorities = (packet.authorities ?? []).map(toRecord);
+  const additionals = (packet.additionals ?? []).map(toRecord);
+  return {
+    id: packet.id ?? 0,
+    qr: packet.type === 'response' ? 1 : 0,
+    opcode: 0,
+    aa: !!packet.flag_aa,
+    tc: false,
+    rd: false,
+    ra: false,
+    z: 0,
+    rcode: 0,
+    qdCount: questions.length,
+    anCount: answers.length,
+    nsCount: authorities.length,
+    arCount: additionals.length,
+    questions,
+    answers,
+    authorities,
+    additionals,
+  };
 }
 
 const generic_QueryPacket = {
@@ -475,6 +521,18 @@ describe('Shellies MdnsScanner test', () => {
     expect((mdns as any)._dataPath).toBe('temp');
   });
 
+  test('logLevel follows the scanner on the mDNS socket', () => {
+    mdns.logLevel = LogLevel.INFO;
+    expect(mdns.log.logLevel).toBe(LogLevel.INFO);
+    mdns.start(undefined, 0, undefined, undefined, false);
+    expect((mdns as any).scanner.log.logLevel).toBe(LogLevel.INFO);
+    mdns.logLevel = LogLevel.DEBUG;
+    expect(mdns.log.logLevel).toBe(LogLevel.DEBUG);
+    expect((mdns as any).scanner.log.logLevel).toBe(LogLevel.DEBUG);
+    mdns.stop();
+    expect(mdns.isScanning).toBeFalsy();
+  });
+
   test('NormalizeId', () => {
     expect(mdns.normalizeShellyId('ShellySwitch25-3494546bbF7E.local')).toBe('shellyswitch25-3494546BBF7E');
     expect(mdns.normalizeShellyId('shellyPlug-S-C38Eab.local')).toBe('shellyplug-s-C38EAB');
@@ -485,7 +543,7 @@ describe('Shellies MdnsScanner test', () => {
   test('Start discover', async () => {
     mdns.start(3000, 0, undefined, undefined, true);
     expect(mdns.isScanning).toBeTruthy();
-    expect(sendQuerySpy).toHaveBeenCalled();
+    await vi.waitFor(() => expect(sendQuerySpy).toHaveBeenCalled(), { timeout: 5000 });
     await new Promise<void>((resolve) => {
       setTimeout(() => {
         mdns.stop();
@@ -495,10 +553,10 @@ describe('Shellies MdnsScanner test', () => {
     });
   }, 10000);
 
-  test('Start discover on udp4', () => {
+  test('Start discover on udp4', async () => {
     mdns.start(3000, 0, '127.0.0.1', 'udp4', true);
     expect(mdns.isScanning).toBeTruthy();
-    expect(sendQuerySpy).toHaveBeenCalled();
+    await vi.waitFor(() => expect(sendQuerySpy).toHaveBeenCalled(), { timeout: 5000 });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
@@ -516,10 +574,17 @@ describe('Shellies MdnsScanner test', () => {
     expect(mdns.isScanning).toBeFalsy();
   });
 
-  test('Start discover on udp6', () => {
+  test('Start discover on udp6', async () => {
     mdns.start(3000, 0, '::1', 'udp6', true);
     expect(mdns.isScanning).toBeTruthy();
-    expect(sendQuerySpy).toHaveBeenCalled();
+    // '::1' is not an interface name: depending on the platform the socket either becomes ready and sends the query, or fails to set the outgoing interface
+    await vi.waitFor(
+      () => {
+        const failed = loggerLogSpy.mock.calls.some((call) => call[0] === LogLevel.ERROR && call[1].startsWith('Error in mDNS query service'));
+        expect(sendQuerySpy.mock.calls.length > 0 || failed).toBe(true);
+      },
+      { timeout: 5000 },
+    );
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `Starting MdnsScanner for shelly devices (interface ::1 bind ::1 type udp6 ip ff02::fb) for shelly devices...`);
     mdns.stop();
     expect(mdns.isScanning).toBeFalsy();
@@ -551,7 +616,7 @@ describe('Shellies MdnsScanner test', () => {
     const scanner = (mdns as any).scanner;
     expect(scanner).toBeDefined();
     const removeAllListenersSpy = vi.spyOn(scanner, 'removeAllListeners');
-    const destroySpy = vi.spyOn(scanner, 'destroy');
+    const destroySpy = vi.spyOn(scanner, 'stop');
 
     loggerLogSpy.mockClear();
     mdns.stop(true);
@@ -586,7 +651,7 @@ describe('Shellies MdnsScanner test', () => {
   test('Start discover with interface', async () => {
     mdns.start(3000, 0, '127.0.0.1', 'udp4', true);
     expect(mdns.isScanning).toBeTruthy();
-    expect(sendQuerySpy).toHaveBeenCalled();
+    await vi.waitFor(() => expect(sendQuerySpy).toHaveBeenCalled(), { timeout: 5000 });
     await new Promise<void>((resolve) => {
       setTimeout(() => {
         mdns.stop();
@@ -615,7 +680,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.once('discovered', discoveredDeviceListener);
 
     // Emit the response packet
-    (mdns as any).scanner.emit('response', generic_ResponsePacket, generic_RemoteInfo);
+    (mdns as any).scanner.onResponse(generic_RemoteInfo, toMdnsMessage(generic_ResponsePacket));
 
     // Wait for the discovered event to be processed.
     expect(await discoveredPromise).toEqual({ id: 'shellyswitch25-3494546BBF7E', host: '192.168.1.1', port: 80, gen: 1 });
@@ -625,7 +690,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.start(undefined, 0, '127.0.0.1', 'udp4', false);
     expect(mdns.isScanning).toBeTruthy();
     loggerLogSpy.mockClear();
-    (mdns as any).scanner.emit('response', generic_ResponsePacket, generic_RemoteInfo);
+    (mdns as any).scanner.onResponse(generic_RemoteInfo, toMdnsMessage(generic_ResponsePacket));
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Mdns response from'));
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('response.questions'));
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('response.answers'));
@@ -638,27 +703,27 @@ describe('Shellies MdnsScanner test', () => {
     expect(mdns.isScanning).toBeFalsy();
   }, 10000);
 
-  test('Generic response with TXT data variants (string, Buffer, Array)', async () => {
+  test('Debug logs the response and the query with the Matterbridge mDNS logger', async () => {
     // Start the mdns scanner with debug enabled
     mdns.start(undefined, 0, '127.0.0.1', 'udp4', true);
     expect(mdns.isScanning).toBeTruthy();
-    loggerLogSpy.mockClear();
+    const logMdnsMessageSpy = vi.spyOn((mdns as any).scanner, 'logMdnsMessage');
 
-    // Emit a response packet with all three TXT data shapes (string, Buffer, Array) in both answers and additionals
-    (mdns as any).scanner.emit('response', txtVariants_ResponsePacket, generic_RemoteInfo);
+    const response = toMdnsMessage(txtVariants_ResponsePacket);
+    (mdns as any).scanner.onResponse(generic_RemoteInfo, response);
+    expect(logMdnsMessageSpy).toHaveBeenCalledWith(response, mdns.log, expect.stringContaining(`Mdns response from ${ign} ${generic_RemoteInfo.address}`));
 
-    // answers: string, Buffer and Array data are all logged correctly
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `[${idn}TXT${rs}${db}] Name: ${CYAN}answer-buffer.local${db} data: answer-buffer`);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `[${idn}TXT${rs}${db}] Name: ${CYAN}answer-string.local${db} data: answer-string`);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `[${idn}TXT${rs}${db}] Name: ${CYAN}answer-array.local${db} data: answer-array-buffer, answer-array-string`);
+    const query = toMdnsMessage(generic_QueryPacket);
+    (mdns as any).scanner.onQuery(generic_RemoteInfo, query);
+    expect(logMdnsMessageSpy).toHaveBeenCalledWith(query, mdns.log, expect.stringContaining(`Mdns query from ${idn} ${generic_RemoteInfo.address}`));
 
-    // additionals: string, Buffer and Array data are all logged correctly
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `[${idn}TXT${rs}${db}] Name: ${CYAN}additional-buffer.local${db} data: additional-buffer`);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `[${idn}TXT${rs}${db}] Name: ${CYAN}additional-string.local${db} data: additional-string`);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.DEBUG,
-      `[${idn}TXT${rs}${db}] Name: ${CYAN}additional-array.local${db} data: additional-array-buffer, additional-array-string`,
-    );
+    // Stop and restart without debug: nothing is logged
+    mdns.stop();
+    mdns.start(undefined, 0, '127.0.0.1', 'udp4', false);
+    const logMdnsMessageSpyII = vi.spyOn((mdns as any).scanner, 'logMdnsMessage');
+    (mdns as any).scanner.onResponse(generic_RemoteInfo, response);
+    (mdns as any).scanner.onQuery(generic_RemoteInfo, query);
+    expect(logMdnsMessageSpyII).not.toHaveBeenCalled();
 
     // Stop the mdns scanner
     mdns.stop();
@@ -687,7 +752,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.once('query', queryDeviceListener as any);
 
     // Emit the response packet
-    (mdns as any).scanner.emit('query', generic_QueryPacket, generic_RemoteInfo);
+    (mdns as any).scanner.onQuery(generic_RemoteInfo, toMdnsMessage(generic_QueryPacket));
 
     // Wait for the discovered event to be processed.
     expect(await queryPromise).toEqual({ class: 'IN', name: '_http._tcp.local', type: 'PTR' });
@@ -697,7 +762,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.start(undefined, 0, '127.0.0.1', 'udp4', false);
     expect(mdns.isScanning).toBeTruthy();
     loggerLogSpy.mockClear();
-    (mdns as any).scanner.emit('query', generic_QueryPacket, generic_RemoteInfo);
+    (mdns as any).scanner.onQuery(generic_RemoteInfo, toMdnsMessage(generic_QueryPacket));
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Mdns query from'));
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('query.questions'));
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('query.answers'));
@@ -731,7 +796,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.once('discovered', discoveredDeviceListener);
 
     // Emit the response packet
-    (mdns as any).scanner.emit('response', gen1_ResponsePacket, gen1_RemoteInfo);
+    (mdns as any).scanner.onResponse(gen1_RemoteInfo, toMdnsMessage(gen1_ResponsePacket));
 
     // Wait for the discovered event to be processed.
     expect(await discoveredPromise).toEqual({ id: 'shellyswitch25-3494546BBF7E', host: '192.168.1.222', port: 80, gen: 1 });
@@ -760,7 +825,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.once('discovered', discoveredDeviceListener);
 
     // Emit the response packet
-    (mdns as any).scanner.emit('response', gen2_ResponsePacket, gen2_RemoteInfo);
+    (mdns as any).scanner.onResponse(gen2_RemoteInfo, toMdnsMessage(gen2_ResponsePacket));
 
     // Wait for the discovered event to be processed.
     expect(await discoveredPromise).toEqual({ id: 'shellyplus2pm-30C92286CB68', host: '192.168.1.228', port: 80, gen: 2 });
@@ -789,7 +854,7 @@ describe('Shellies MdnsScanner test', () => {
     mdns.once('discovered', discoveredDeviceListener);
 
     // Emit the response packet
-    (mdns as any).scanner.emit('response', gen3_ResponsePacket, gen3_RemoteInfo);
+    (mdns as any).scanner.onResponse(gen3_RemoteInfo, toMdnsMessage(gen3_ResponsePacket));
 
     // Wait for the discovered event to be processed.
     expect(await discoveredPromise).toEqual({ id: 'shellypmminig3-84FCE63957F4', host: '192.168.1.220', port: 80, gen: 3 });
@@ -821,10 +886,10 @@ describe('Shellies MdnsScanner test', () => {
       LogLevel.INFO,
       `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
     );
-    const responsePacket: ResponsePacket = loadResponse(deviceId);
+    const responsePacket: any = loadResponse(deviceId);
     expect(responsePacket).not.toBeUndefined();
     if (!responsePacket) return;
-    (mdns as any).scanner.emit('response', responsePacket, remoteInfo);
+    (mdns as any).scanner.onResponse(remoteInfo, toMdnsMessage(responsePacket));
     mdns.stop();
     expect(mdns.isScanning).toBeFalsy();
 
@@ -836,12 +901,9 @@ describe('Shellies MdnsScanner test', () => {
     expect((mdns as any).discoveredDevices.has(deviceId)).toBeTruthy();
     expect((mdns as any).discoveredDevices.get(deviceId)).toEqual({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
     expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.DEBUG,
+      LogLevel.INFO,
       expect.stringContaining(`Mdns response from ${ign} ${remoteInfo.address} family ${remoteInfo.family} port ${remoteInfo.port} ${rs}${db}`),
     );
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.answers[${responsePacket.answers.length}] ---`);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.additionals[${responsePacket.additionals.length}] ---`);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- end ---\n`);
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.ERROR, expect.anything());
     expect(discoveredDeviceListener).toHaveBeenCalledWith({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
   }, 5000);
@@ -900,10 +962,10 @@ describe('Shellies MdnsScanner test', () => {
         LogLevel.INFO,
         `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
       );
-      const responsePacket: ResponsePacket = loadResponse(deviceId);
+      const responsePacket: any = loadResponse(deviceId);
       expect(responsePacket).not.toBeUndefined();
       if (!responsePacket) return;
-      (mdns as any).scanner.emit('response', responsePacket, remoteInfo);
+      (mdns as any).scanner.onResponse(remoteInfo, toMdnsMessage(responsePacket));
       mdns.stop();
       expect(mdns.isScanning).toBeFalsy();
 
@@ -915,12 +977,9 @@ describe('Shellies MdnsScanner test', () => {
       expect((mdns as any).discoveredDevices.has(deviceId)).toBeTruthy();
       expect((mdns as any).discoveredDevices.get(deviceId)).toEqual({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
       expect(loggerLogSpy).toHaveBeenCalledWith(
-        LogLevel.DEBUG,
+        LogLevel.INFO,
         expect.stringContaining(`Mdns response from ${ign} ${remoteInfo.address} family ${remoteInfo.family} port ${remoteInfo.port} ${rs}${db}`),
       );
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.answers[${responsePacket.answers.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.additionals[${responsePacket.additionals.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- end ---\n`);
       expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.ERROR, expect.anything());
       expect(discoveredDeviceListener).toHaveBeenCalledWith({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
     }
@@ -972,10 +1031,10 @@ describe('Shellies MdnsScanner test', () => {
         LogLevel.INFO,
         `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
       );
-      const responsePacket: ResponsePacket = loadResponse(deviceId);
+      const responsePacket: any = loadResponse(deviceId);
       expect(responsePacket).not.toBeUndefined();
       if (!responsePacket) return;
-      (mdns as any).scanner.emit('response', responsePacket, remoteInfo);
+      (mdns as any).scanner.onResponse(remoteInfo, toMdnsMessage(responsePacket));
       mdns.stop();
       expect(mdns.isScanning).toBeFalsy();
 
@@ -987,12 +1046,9 @@ describe('Shellies MdnsScanner test', () => {
       expect((mdns as any).discoveredDevices.has(deviceId)).toBeTruthy();
       expect((mdns as any).discoveredDevices.get(deviceId)).toEqual({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
       expect(loggerLogSpy).toHaveBeenCalledWith(
-        LogLevel.DEBUG,
+        LogLevel.INFO,
         expect.stringContaining(`Mdns response from ${ign} ${remoteInfo.address} family ${remoteInfo.family} port ${remoteInfo.port} ${rs}${db}`),
       );
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.answers[${responsePacket.answers.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.additionals[${responsePacket.additionals.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- end ---\n`);
       expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.ERROR, expect.anything());
       expect(discoveredDeviceListener).toHaveBeenCalledWith({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
     }
@@ -1033,10 +1089,10 @@ describe('Shellies MdnsScanner test', () => {
         LogLevel.INFO,
         `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
       );
-      const responsePacket: ResponsePacket = loadResponse(deviceId);
+      const responsePacket: any = loadResponse(deviceId);
       expect(responsePacket).not.toBeUndefined();
       if (!responsePacket) return;
-      (mdns as any).scanner.emit('response', responsePacket, remoteInfo);
+      (mdns as any).scanner.onResponse(remoteInfo, toMdnsMessage(responsePacket));
       mdns.stop();
       expect(mdns.isScanning).toBeFalsy();
 
@@ -1048,12 +1104,9 @@ describe('Shellies MdnsScanner test', () => {
       expect((mdns as any).discoveredDevices.has(deviceId)).toBeTruthy();
       expect((mdns as any).discoveredDevices.get(deviceId)).toEqual({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
       expect(loggerLogSpy).toHaveBeenCalledWith(
-        LogLevel.DEBUG,
+        LogLevel.INFO,
         expect.stringContaining(`Mdns response from ${ign} ${remoteInfo.address} family ${remoteInfo.family} port ${remoteInfo.port} ${rs}${db}`),
       );
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.answers[${responsePacket.answers.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.additionals[${responsePacket.additionals.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- end ---\n`);
       expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.ERROR, expect.anything());
       expect(discoveredDeviceListener).toHaveBeenCalledWith({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
     }
@@ -1100,10 +1153,10 @@ describe('Shellies MdnsScanner test', () => {
         LogLevel.INFO,
         `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
       );
-      const responsePacket: ResponsePacket = loadResponse(deviceId);
+      const responsePacket: any = loadResponse(deviceId);
       expect(responsePacket).not.toBeUndefined();
       if (!responsePacket) return;
-      (mdns as any).scanner.emit('response', responsePacket, remoteInfo);
+      (mdns as any).scanner.onResponse(remoteInfo, toMdnsMessage(responsePacket));
       mdns.stop();
       expect(mdns.isScanning).toBeFalsy();
 
@@ -1115,12 +1168,9 @@ describe('Shellies MdnsScanner test', () => {
       expect((mdns as any).discoveredDevices.has(deviceId)).toBeTruthy();
       expect((mdns as any).discoveredDevices.get(deviceId)).toEqual({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
       expect(loggerLogSpy).toHaveBeenCalledWith(
-        LogLevel.DEBUG,
+        LogLevel.INFO,
         expect.stringContaining(`Mdns response from ${ign} ${remoteInfo.address} family ${remoteInfo.family} port ${remoteInfo.port} ${rs}${db}`),
       );
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.answers[${responsePacket.answers.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.additionals[${responsePacket.additionals.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- end ---\n`);
       expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.ERROR, expect.anything());
       expect(discoveredDeviceListener).toHaveBeenCalledWith({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
     }
@@ -1166,10 +1216,10 @@ describe('Shellies MdnsScanner test', () => {
         LogLevel.INFO,
         `Starting MdnsScanner for shelly devices (interface 127.0.0.1 bind 127.0.0.1 type udp4 ip 224.0.0.251) for shelly devices...`,
       );
-      const responsePacket: ResponsePacket = loadResponse(deviceId);
+      const responsePacket: any = loadResponse(deviceId);
       expect(responsePacket).not.toBeUndefined();
       if (!responsePacket) return;
-      (mdns as any).scanner.emit('response', responsePacket, remoteInfo);
+      (mdns as any).scanner.onResponse(remoteInfo, toMdnsMessage(responsePacket));
       mdns.stop();
       expect(mdns.isScanning).toBeFalsy();
 
@@ -1181,16 +1231,78 @@ describe('Shellies MdnsScanner test', () => {
       expect((mdns as any).discoveredDevices.has(deviceId)).toBeTruthy();
       expect((mdns as any).discoveredDevices.get(deviceId)).toEqual({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
       expect(loggerLogSpy).toHaveBeenCalledWith(
-        LogLevel.DEBUG,
+        LogLevel.INFO,
         expect.stringContaining(`Mdns response from ${ign} ${remoteInfo.address} family ${remoteInfo.family} port ${remoteInfo.port} ${rs}${db}`),
       );
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.answers[${responsePacket.answers.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- response.additionals[${responsePacket.additionals.length}] ---`);
-      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `--- end ---\n`);
       expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.ERROR, expect.anything());
       expect(discoveredDeviceListener).toHaveBeenCalledWith({ id: deviceId, host: deviceIp, port: devicePort, gen: deviceGen });
     }
   }, 5000);
+
+  test('Decode wire messages', () => {
+    mdns.start(undefined, 0, undefined, undefined, true);
+    const scanner = (mdns as any).scanner;
+    const rinfo: RemoteInfo = { address: '192.168.1.200', family: 'IPv4', port: 5353, size: 0 };
+
+    // Query: header (id 0, flags 0, 1 question) + _http._tcp.local PTR IN
+    const query = Buffer.concat([
+      Buffer.from([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0]),
+      scanner.encodeDnsName('_http._tcp.local'),
+      Buffer.from([0, DnsRecordType.PTR, 0, DnsClass.IN]),
+    ]);
+    const queryListener = vi.fn();
+    mdns.once('query', queryListener);
+    scanner.onMessage(query, rinfo);
+    expect(queryListener).toHaveBeenCalledWith({ type: 'PTR', name: '_http._tcp.local', class: 'IN' });
+
+    // Response: header (QR|AA, 1 answer) + shellywire-AABBCCDDEEFF.local A 192.168.1.200
+    const answer = scanner.encodeResourceRecord({
+      name: 'shellywire-AABBCCDDEEFF.local',
+      rtype: DnsRecordType.A,
+      rclass: DnsClass.IN,
+      ttl: 120,
+      rdata: scanner.encodeA('192.168.1.200'),
+    });
+    const response = Buffer.concat([Buffer.from([0, 0, 0x84, 0, 0, 0, 0, 1, 0, 0, 0, 0]), answer]);
+    const discoveredListener = vi.fn();
+    mdns.once('discovered', discoveredListener);
+    scanner.onMessage(response, rinfo);
+    expect(discoveredListener).toHaveBeenCalledWith({ id: 'shellywire-AABBCCDDEEFF', host: '192.168.1.200', port: 80, gen: 1 });
+
+    // Malformed message: logged at debug level and ignored
+    scanner.onMessage(Buffer.from([1, 2, 3]), rinfo);
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Error decoding mDNS message from'));
+
+    mdns.stop();
+    expect(mdns.isScanning).toBeFalsy();
+  });
+
+  test('Empty messages and discovery without debug', () => {
+    mdns.start(undefined, 0, undefined, undefined, false);
+    const scanner = (mdns as any).scanner;
+    const rinfo: RemoteInfo = { address: '192.168.1.201', family: 'IPv4', port: 5353, size: 0 };
+
+    // Messages without sections: nothing is discovered and no query event is emitted
+    const discoveredListener = vi.fn();
+    const queryListener = vi.fn();
+    mdns.on('discovered', discoveredListener);
+    mdns.on('query', queryListener);
+    const empty = { ...toMdnsMessage({}), questions: undefined, answers: undefined, authorities: undefined, additionals: undefined };
+    scanner.onResponse(rinfo, { ...empty, qr: 1 });
+    scanner.onQuery(rinfo, empty);
+    expect(discoveredListener).not.toHaveBeenCalled();
+    expect(queryListener).not.toHaveBeenCalled();
+
+    // A new device discovered without debug: the response is not saved
+    scanner.onResponse(rinfo, toMdnsMessage({ type: 'response', answers: [{ name: 'shellynodebug-AABBCCDDEE01.local', type: 'A', data: '192.168.1.201' }] }));
+    expect(discoveredListener).toHaveBeenCalledWith({ id: 'shellynodebug-AABBCCDDEE01', host: '192.168.1.201', port: 80, gen: 1 });
+    expect(saveResponseSpy).not.toHaveBeenCalled();
+
+    mdns.off('discovered', discoveredListener);
+    mdns.off('query', queryListener);
+    mdns.stop();
+    expect(mdns.isScanning).toBeFalsy();
+  });
 
   test('Log discovered', () => {
     expect((mdns as any).devices.size).toBeGreaterThanOrEqual(58);
@@ -1207,13 +1319,10 @@ describe('Shellies MdnsScanner test', () => {
 
     mdns.start(120000, 0, undefined, undefined, true);
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `Starting MdnsScanner for shelly devices...`);
-    expect(sendQuerySpyII).toHaveBeenCalled();
+    await vi.waitFor(() => expect(sendQuerySpyII).toHaveBeenCalled(), { timeout: 5000 });
 
     (mdns as any).scanner.emit('error', new Error('Jest test'));
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.ERROR, `Error in mDNS query service: Jest test`);
-
-    (mdns as any).scanner.emit('warning', new Error('Jest test'));
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, `Warning in mDNS query service: Jest test`);
 
     vi.advanceTimersByTime(65 * 1000);
     expect(sendQuerySpyII).toHaveBeenCalledTimes(2);
@@ -1240,18 +1349,16 @@ describe('Shellies MdnsScanner test', () => {
   });
 
   test('Save response with all TXT data variants', async () => {
-    await (mdns as any).saveResponse('txt-variants-test', txtVariants_ResponsePacket);
+    const message = toMdnsMessage(txtVariants_ResponsePacket);
+    await (mdns as any).saveResponse('txt-variants-test', message);
+    const saved = JSON.parse(readFileSync(path.join((mdns as any)._dataPath, 'txt-variants-test.mdns.json'), 'utf8'));
 
-    // Buffer data is converted to a string
-    expect(txtVariants_ResponsePacket.answers[0].data).toBe('answer-buffer');
-    expect(txtVariants_ResponsePacket.additionals[0].data).toBe('additional-buffer');
-
-    // Plain string data is left untouched (neither Buffer nor Array)
-    expect(txtVariants_ResponsePacket.answers[1].data).toBe('answer-string');
-    expect(txtVariants_ResponsePacket.additionals[1].data).toBe('additional-string');
-
-    // Array data has its Buffer elements converted to strings, and string elements left as is
-    expect(txtVariants_ResponsePacket.answers[2].data).toEqual(['answer-array-buffer', 'answer-array-string']);
-    expect(txtVariants_ResponsePacket.additionals[2].data).toEqual(['additional-array-buffer', 'additional-array-string']);
+    // TXT data is saved as an array of strings for every legacy shape (Buffer, string, Array)
+    expect(saved.answers[0].data).toEqual(['answer-buffer']);
+    expect(saved.answers[1].data).toEqual(['answer-string']);
+    expect(saved.answers[2].data).toEqual(['answer-array-buffer', 'answer-array-string']);
+    expect(saved.additionals[0].data).toEqual(['additional-buffer']);
+    expect(saved.additionals[1].data).toEqual(['additional-string']);
+    expect(saved.additionals[2].data).toEqual(['additional-array-buffer', 'additional-array-string']);
   });
 });

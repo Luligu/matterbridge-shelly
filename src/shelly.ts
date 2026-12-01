@@ -491,7 +491,7 @@ export class Shelly extends EventEmitter<ShellyEvents> {
   setLogLevel(level: LogLevel, debugMdns: boolean, debugCoap: boolean, debugWs: boolean, debugUdp: boolean): void {
     // Called 2 times in module.ts: 1) at startup, 2) after onChangeLoggerLevel
     this.log.logLevel = level;
-    this.mdnsScanner.log.logLevel = debugMdns ? LogLevel.DEBUG : level;
+    this.mdnsScanner.logLevel = debugMdns ? LogLevel.DEBUG : level;
     this.coapServer.log.logLevel = debugCoap ? LogLevel.DEBUG : level;
     this.wsServer.log.logLevel = debugWs ? LogLevel.DEBUG : level;
     this.udpServer.log.logLevel = debugUdp ? LogLevel.DEBUG : level;
