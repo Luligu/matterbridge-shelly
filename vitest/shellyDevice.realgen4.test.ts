@@ -7,7 +7,7 @@
 /* oxlint-disable vitest/no-conditional-expect */
 
 import { AnsiLogger, LogLevel, TimestampFormat } from 'matterbridge/logger';
-import { HOMEDIR, setupTest } from 'matterbridge/test-utils/vitest';
+import { HOMEDIR, resetTest, setupTest } from 'matterbridge/test-utils/vitest';
 import { getMacAddress, wait } from 'matterbridge/utils';
 
 import { Shelly } from '../src/shelly.js';
@@ -16,7 +16,7 @@ import { ShellyDevice } from '../src/shellyDevice.js';
 
 const NAME = 'ShellyDeviceRealGen4';
 
-await setupTest(NAME, true);
+await setupTest(NAME, false);
 
 describe('Shellies Gen 4', () => {
   const log = new AnsiLogger({ logName: NAME, logTimestampFormat: TimestampFormat.TIME_MILLIS, logLevel: LogLevel.DEBUG });
@@ -46,7 +46,7 @@ describe('Shellies Gen 4', () => {
   afterAll(async () => {
     shelly.destroy();
     await wait(1000);
-    vi.restoreAllMocks();
+    resetTest();
   });
 
   test('Create AnsiLogger and Shelly', () => {

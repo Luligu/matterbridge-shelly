@@ -5,31 +5,41 @@
  */
 
 import { LogLevel } from 'matterbridge/logger';
+import { consoleErrorSpy, consoleLogSpy, resetTest, setupTest } from 'matterbridge/test-utils/vitest';
 
 import { runUdpMonitor, UDP_MONITOR_HELP } from '../src/udpMonitor.js';
 import { UdpServer } from '../src/udpServer.js';
 import { UDP_RPC_PORT } from '../src/udpTypes.js';
 
+await setupTest('UdpMonitor', false);
+
 describe('UDP monitor command', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    const { start, stop, setFilter } = UdpServer.prototype;
+    if (vi.isMockFunction(start)) start.mockRestore();
+    if (vi.isMockFunction(stop)) stop.mockRestore();
+    if (vi.isMockFunction(setFilter)) setFilter.mockRestore();
   });
+
+  afterAll(() => resetTest());
 
   test('should print help and exit without starting the listener', () => {
     const start = vi.spyOn(UdpServer.prototype, 'start').mockImplementation(() => {});
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     expect(runUdpMonitor(['--help'])).toBeUndefined();
     expect(runUdpMonitor(['-h'])).toBeUndefined();
-    expect(log).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenCalledWith(UDP_MONITOR_HELP);
+    expect(consoleLogSpy).toHaveBeenCalledTimes(2);
+    expect(consoleLogSpy).toHaveBeenCalledWith(UDP_MONITOR_HELP);
     expect(start).not.toHaveBeenCalled();
   });
 
   test('should reject invalid CLI arguments with exit code 2', () => {
     const start = vi.spyOn(UdpServer.prototype, 'start').mockImplementation(() => {});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const previousExitCode = process.exitCode;
 
     try {
@@ -48,7 +58,7 @@ describe('UDP monitor command', () => {
         expect(runUdpMonitor(argv)).toBeUndefined();
         expect(process.exitCode).toBe(2);
       }
-      expect(error).toHaveBeenCalledTimes(9);
+      expect(consoleErrorSpy).toHaveBeenCalledTimes(9);
       expect(start).not.toHaveBeenCalled();
     } finally {
       process.exitCode = previousExitCode;

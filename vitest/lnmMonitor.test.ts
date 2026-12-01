@@ -5,31 +5,41 @@
  */
 
 import { LogLevel } from 'matterbridge/logger';
+import { consoleErrorSpy, consoleLogSpy, resetTest, setupTest } from 'matterbridge/test-utils/vitest';
 
 import { LNM_MONITOR_HELP, runLnmMonitor } from '../src/lnmMonitor.js';
 import { LnmServer } from '../src/lnmServer.js';
 import { LNM_MULTICAST_ADDRESS, LNM_MULTICAST_PORT } from '../src/lnmTypes.js';
 
+await setupTest('LnmMonitor', false);
+
 describe('LNM command', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   afterEach(() => {
     vi.useRealTimers();
-    vi.restoreAllMocks();
+    const { start, stop, setFilter } = LnmServer.prototype;
+    if (vi.isMockFunction(start)) start.mockRestore();
+    if (vi.isMockFunction(stop)) stop.mockRestore();
+    if (vi.isMockFunction(setFilter)) setFilter.mockRestore();
   });
+
+  afterAll(() => resetTest());
 
   test('should print help and exit without starting the listener', () => {
     const start = vi.spyOn(LnmServer.prototype, 'start').mockImplementation(() => {});
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 
     expect(runLnmMonitor(['--help'])).toBeUndefined();
     expect(runLnmMonitor(['-h'])).toBeUndefined();
-    expect(log).toHaveBeenCalledTimes(2);
-    expect(log).toHaveBeenCalledWith(LNM_MONITOR_HELP);
+    expect(consoleLogSpy).toHaveBeenCalledTimes(2);
+    expect(consoleLogSpy).toHaveBeenCalledWith(LNM_MONITOR_HELP);
     expect(start).not.toHaveBeenCalled();
   });
 
   test('should reject invalid CLI arguments with exit code 2', () => {
     const start = vi.spyOn(LnmServer.prototype, 'start').mockImplementation(() => {});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const previousExitCode = process.exitCode;
 
     try {
@@ -50,7 +60,7 @@ describe('LNM command', () => {
         expect(runLnmMonitor(argv)).toBeUndefined();
         expect(process.exitCode).toBe(2);
       }
-      expect(error).toHaveBeenCalledTimes(11);
+      expect(consoleErrorSpy).toHaveBeenCalledTimes(11);
       expect(start).not.toHaveBeenCalled();
     } finally {
       process.exitCode = previousExitCode;
