@@ -8,6 +8,10 @@
   "type": "module",
   "main": "dist/module.js",
   "types": "dist/module.d.ts",
+  "bin": {
+    "shelly-lnm": "./bin/shelly-lnm.js",
+    "shelly-udp": "./bin/shelly-udp.js"
+  },
   "exports": {
     ".": {
       "import": "./dist/module.js",

@@ -111,6 +111,28 @@ Follow these guidelines for specific devices.
 
 In the Shelly device web UI go to "Settings", then "RPC over UDP", enable it and set the destination address to `<matterbridge-ipv4>:8585` (where `<matterbridge-ipv4>` is the ipv4 address of Matterbridge, e.g. 192.168.1.100:8585). Set the listening port to `8585`. You can find the Matterbridge ipv4Address in the frontend or in the log. When RPC over UDP is configured correctly, Matterbridge receives device updates and events directly over UDP and the WebSocket client is not connected for that device.
 
+### Monitor prerequisites
+
+Both `shelly-udp` and `shelly-lnm` load the `matterbridge` package at startup.
+
+- For a global installation, install `matterbridge` and `matterbridge-shelly` in the same global npm prefix.
+- For a source checkout or a linked plugin, install Matterbridge globally first. In the plugin checkout, run `npm run link` to make Matterbridge available to the monitors, then run `npm run build`.
+
+Run `node ./bin/shelly-udp.js` from the checkout or `shelly-udp` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-udp --help` (or `node ./bin/shelly-udp.js --help`) to see all options.
+
+On the Matterbridge host, stop Matterbridge before starting the monitor on port `8585`. The running Shelly plugin already listens on that port. To keep Matterbridge running, start the monitor on a free port, for example `shelly-udp --port 8586`, and temporarily set the Shelly device's RPC over UDP destination to `<monitor-ipv4>:8586`. Restore the original destination after monitoring.
+
+## Local Network Messaging
+
+The standalone `LnmServer` developer utility listens for Shelly LNM status and event messages on multicast group `239.255.82.83:8685` by default. Configure a Shelly LNM instance with the same address and enable TX for the desired components. LNM is a preview protocol; the utility accepts version 0 status/event (`payload_type = 1`) and RPC call (`payload_type = 2`) frames. It is not integrated into the plugin's device update flow. See the [Shelly LNM documentation](https://shelly-api-docs.shelly.cloud/gen2/DynamicComponents/LNM/).
+
+Follow the [monitor prerequisites](#monitor-prerequisites), then run `node ./bin/shelly-lnm.js` from the checkout or `shelly-lnm` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-lnm --help` (or `node ./bin/shelly-lnm.js --help`) to see all options.
+
+Configure an LNM component programmatically with two `LnmServer` calls.
+
+1. Call `Create` with `addr` as the only configuration field. If you omit `addr`, `Create` uses the listener's multicast address and port. On success, read the new component ID from the result's `id` field.
+2. Pass that ID to `SetConfig` to apply `rpc_enable`, `tx`, or `rx`. For example, use `{ tx: { enable: true, components: ['switch:0'] } }` to transmit updates and events from `switch:0`. Shelly firmware `2.2.0` rejects these settings in a create request.
+
 ## How to make the device IP address stable
 
 There are two ways to have the wifi device IP stable:

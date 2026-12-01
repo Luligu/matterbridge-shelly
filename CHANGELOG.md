@@ -36,6 +36,10 @@ If you like this project and find it useful, please consider giving it a star on
 
 ### Added
 
+- [lnm]: Add a standalone multicast listener for Shelly LNM status and event messages.
+- [lnm]: Add an address-only configuration for `LNM.Create`.
+- [lnm]: Add a standalone `shelly-lnm` command to monitor LNM messages.
+- [udp]: Add a standalone `shelly-udp` command to monitor UDP RPC messages.
 - [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).
 - [shelly]: Verified `firmware 2.0.3` (Flood Gen4, H&T Gen3, Plus RGBW PM, Plus Smoke).
 - [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
@@ -45,6 +49,10 @@ If you like this project and find it useful, please consider giving it a star on
 ### Changed
 
 - [agents]: Update `AGENTS.md` to v.1.0.13.
+
+### Fixed
+
+- [cli]: Reject timeouts above the Node.js timer limit in `shelly-lnm` and `shelly-udp`.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
