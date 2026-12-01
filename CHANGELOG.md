@@ -37,7 +37,6 @@ If you like this project and find it useful, please consider giving it a star on
 ### Added
 
 - [lnm]: Add a standalone multicast listener for Shelly LNM status and event messages.
-- [lnm]: Add an address-only configuration for `LNM.Create`.
 - [lnm]: Add a standalone `shelly-lnm` command to monitor LNM messages.
 - [udp]: Add a standalone `shelly-udp` command to monitor UDP RPC messages.
 - [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).
