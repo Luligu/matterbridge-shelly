@@ -3,7 +3,7 @@
  * @description This file contains the class Shelly.
  * @author Luca Liguori
  * @created 2024-05-01
- * @version 2.2.3
+ * @version 2.2.4
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -27,7 +27,7 @@ import EventEmitter from 'node:events';
 import { type AnsiLogger, BRIGHT, CYAN, db, er, hk, LogLevel, MAGENTA, nf, wr, zb } from 'matterbridge/logger';
 import { getErrorMessage, isValidArray, isValidObject } from 'matterbridge/utils';
 
-import { CoapServer } from './coapServer.js';
+import { CoiotServer } from './coiotServer.js';
 import { type DiscoveredDevice, MdnsScanner } from './mdnsScanner.js';
 import type { ShellyDevice } from './shellyDevice.js';
 import type { ShellyData, ShellyDataType, ShellyDeviceId, ShellyEvent } from './shellyTypes.js';
@@ -52,7 +52,7 @@ export class Shelly extends EventEmitter<ShellyEvents> {
   private readonly log: AnsiLogger;
   private fetchInterval?: NodeJS.Timeout;
   public mdnsScanner: MdnsScanner;
-  public coapServer: CoapServer;
+  public coapServer: CoiotServer;
   public udpServer: UdpServer;
   public wsServer: WsServer;
   public username: string | undefined;
@@ -81,7 +81,7 @@ export class Shelly extends EventEmitter<ShellyEvents> {
     this.caBundlePath = caBundlePath;
     this.rejectUnauthorized = rejectUnauthorized;
     this.mdnsScanner = new MdnsScanner();
-    this.coapServer = new CoapServer(this);
+    this.coapServer = new CoiotServer(this);
     this.udpServer = new UdpServer(8585, password);
     this.wsServer = new WsServer();
 

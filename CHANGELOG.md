@@ -39,6 +39,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [lnm]: Add a standalone multicast listener for Shelly LNM status and event messages.
 - [lnm]: Add a standalone `shelly-lnm` command to monitor LNM messages.
 - [udp]: Add a standalone `shelly-udp` command to monitor UDP RPC messages.
+- [coiot]: Add a standalone `shelly-coiot` command to monitor Shelly Gen 1 CoIoT messages, with `--request` to send multicast `/cit/d` requests.
 - [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).
 - [shelly]: Verified `firmware 2.0.3` (Flood Gen4, H&T Gen3, Plus RGBW PM, Plus Smoke).
 - [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
@@ -47,6 +48,8 @@ If you like this project and find it useful, please consider giving it a star on
 
 ### Changed
 
+- [coiot]: Use Matterbridge CoAP for Shelly Gen 1 CoIoT updates and queries, and rename `CoapServer` to `CoiotServer`.
+- [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
 - [agents]: Update `AGENTS.md` to v.1.0.13.
 - [package]: Bump `oxfmt` to v.0.81.0.
 - [package]: Bump `oxlint` to v.1.96.0.

@@ -18,6 +18,31 @@
 
 ---
 
+## Parallels Desktop multicast bug on macOS
+
+Reproduced on a Wi-Fi MacBook running macOS 27.2.1 and Parallels Desktop 27.1.0 (58756), with every VM stopped. Unsolicited CoIoT (`224.0.1.187:5683`) and LNM (`239.255.82.83:8685`) could stop arriving even while macOS listed both groups on `en0`. Unicast and mDNS-group probes still arrived. Both Shelly feeds worked after the Parallels service and its virtual bridges stopped. Restarting Parallels reproduced the loss of both feeds.
+
+Starting both monitors with `--interface en0` before opening Parallels kept both feeds working for about four minutes after the service started. Both then went silent with the same sockets and group memberships still present. During the outage, a Wi-Fi Raspberry Pi on the same LAN received 19 CoIoT and 165 LNM packets in 28 seconds.
+
+At 16:49:43, a non-promiscuous capture on `en0` and a passive capture on the Pi both saw the router's IGMPv3 General Query. The MacBook's IGMP receive and report counters stayed flat across the query, and the `en0` capture contained no membership report from the MacBook in the response window. This points to the MacBook's receive path before IGMP processing. The delay is consistent with the Wi-Fi forwarding entries expiring without a membership refresh. The component dropping the query remains unidentified.
+
+On a wired Mac mini, LNM resumed when the Parallels NAT helper exited and `bridge100` and `bridge101` detached. LNM was still arriving during the 21-second capture after restarting Parallels. CoIoT was absent in all phases of that wired comparison.
+
+### Restore multicast on the affected Mac
+
+1. Shut down any running Parallels VMs, then stop the Parallels service.
+
+   ```bash
+   /usr/local/bin/prlsrvctl shutdown
+   ```
+
+2. Confirm `prl_naptd` has exited with `pgrep -x prl_naptd` and the Parallels bridges have disappeared from `ifconfig -l`. On the wired Mac mini, the NAT helper and both bridges stayed active after the dispatcher stopped, so these checks matter.
+3. Restart the CoIoT and LNM listeners so they rejoin their multicast groups. Keep Parallels stopped on the affected Mac, or run the multicast listeners on a separate LAN host while you use Parallels. A Raspberry Pi on the same LAN received both feeds in the live comparison.
+
+The working MacBook recovery used the standard [Parallels service shutdown command](https://download.parallels.com/desktop/v17/docs/en_US/Parallels%20Desktop%20Command-Line%20Reference.pdf#page=13). The [related Parallels forum report](https://forum.parallels.com/threads/udp-multicast-on-host-only-lan-blocked-on-host.356565/) describes multicast loss on a host-only network.
+
+---
+
 ## Multicast Reference
 
 | Protocol / Role        | Address & Port       | Ethernet MAC        | Flooding / Notes                                 |

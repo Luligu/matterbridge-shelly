@@ -13,7 +13,7 @@ import { LogLevel } from 'matterbridge/logger';
 import { createTestEnvironment, destroyTestEnvironment, getMatterbridge, log, loggerLogSpy, setupTest } from 'matterbridge/test-utils/vitest';
 import { wait } from 'matterbridge/utils';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { MdnsScanner } from '../src/mdnsScanner.js';
 import { ShellyPlatform, type ShellyPlatformConfig } from '../src/module.js';
 import type { Shelly } from '../src/shelly.js';
@@ -24,8 +24,8 @@ import { WsServer } from '../src/wsServer.js';
 
 await setupTest(NAME, false);
 
-vi.spyOn(CoapServer.prototype, 'start').mockImplementation(() => {});
-vi.spyOn(CoapServer.prototype, 'stop').mockImplementation(() => {});
+vi.spyOn(CoiotServer.prototype, 'start').mockImplementation(() => {});
+vi.spyOn(CoiotServer.prototype, 'stop').mockImplementation(() => {});
 vi.spyOn(WsServer.prototype, 'start').mockImplementation(() => {});
 vi.spyOn(WsServer.prototype, 'stop').mockImplementation(() => {});
 vi.spyOn(WsClient.prototype, 'start').mockImplementation(() => {});

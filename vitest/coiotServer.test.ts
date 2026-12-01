@@ -1,20 +1,32 @@
 /**
- * @file vitest/coapServer.test.ts
- * @description This file contains the tests for the CoapServer class.
+ * @file vitest/coiotServer.test.ts
+ * @description This file contains the tests for the CoiotServer class.
  * @author Luca Liguori
  */
 
+import type { RemoteInfo } from 'node:dgram';
+import { once } from 'node:events';
 import { promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import {
+  Coap,
+  type CoapMessage,
+  COAP_MULTICAST_IPV4_ADDRESS,
+  COAP_OPTION_URI_PATH,
+  COAP_OPTION_URI_QUERY,
+  COIOT_OPTION_DEVID,
+  COIOT_OPTION_SERIAL,
+  COIOT_OPTION_VALIDITY,
+} from 'matterbridge/dgram';
 import { CYAN, db, hk, LogLevel, nf, zb } from 'matterbridge/logger';
 import { flushAsync } from 'matterbridge/test-utils';
 import { HOMEDIR, loggerLogSpy, setupTest } from 'matterbridge/test-utils/vitest';
 import { waiter } from 'matterbridge/utils';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 
-const NAME = 'Coap';
+const NAME = 'Coiot';
 
 // Setup the test environment
 await setupTest(NAME, false);
@@ -87,7 +99,39 @@ const msg = {
 };
 
 describe('Coap scanner', () => {
-  const coapServer = new CoapServer({ username: 'admin', password: 'tango' } as any, LogLevel.DEBUG, { ackTimeout: 0.1, maxRetransmit: 1, maxLatency: 0.1 });
+  const shelly = { username: 'admin', password: 'tango' } as any;
+  const coapServer = new CoiotServer(shelly, LogLevel.DEBUG, { coapPort: 5684 });
+
+  async function createPeer(): Promise<Coap> {
+    const peer = new Coap('TestCoapPeer', COAP_MULTICAST_IPV4_ADDRESS, 0, 'udp4');
+    peer.onListening = (): void => {
+      // The test peer uses the UDP socket directly.
+    };
+    const listening = once(peer, 'listening');
+    peer.socket.bind(0, '0.0.0.0');
+    await listening;
+    return peer;
+  }
+
+  /**
+   * Starts a CoIoT server on an ephemeral port instead of 5683.
+   *
+   * @param {CoiotServer} server - The server to start.
+   */
+  async function startOnEphemeralPort(server: CoiotServer): Promise<void> {
+    const start = Coap.prototype.start;
+    const bind = vi.spyOn(Coap.prototype, 'start').mockImplementationOnce(function (this: Coap): void {
+      this.multicastPort = 0;
+      start.call(this);
+    });
+    try {
+      const started = once(server, 'started');
+      server.start();
+      await started;
+    } finally {
+      bind.mockRestore();
+    }
+  }
 
   function loadResponse(shellyId: string, uri: 'citd' | 'cits'): any {
     (coapServer as any).deviceDescription.clear();
@@ -111,7 +155,7 @@ describe('Coap scanner', () => {
     }
   }
 
-  const parseShellyMessageSpy = vi.spyOn(CoapServer.prototype as any, 'parseShellyMessage');
+  const parseShellyMessageSpy = vi.spyOn(CoiotServer.prototype as any, 'parseShellyMessage');
   const dimmerIp = '192.168.70.26';
 
   beforeEach(() => {
@@ -132,7 +176,7 @@ describe('Coap scanner', () => {
 
   test('Create the coapServer', () => {
     expect(coapServer).not.toBeUndefined();
-    expect(coapServer).toBeInstanceOf(CoapServer);
+    expect(coapServer).toBeInstanceOf(CoiotServer);
   });
 
   test('Not starting to listen', () => {
@@ -988,28 +1032,272 @@ describe('Coap scanner', () => {
     });
   });
 
-  test('Getting device description', async () => {
-    await coapServer.getDeviceDescription(dimmerIp, 'shellydimmer2-98CDAC0D01BB');
-    expect(coapServer.isListening).toBeFalsy();
-  }, 30000);
+  test('Does not query a device when the server is not ready', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    await expect(client.getDeviceStatus('127.0.0.1', 'dimmer')).resolves.toBeNull();
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('CoIoT (coap) server not ready requesting "/cit/s"'));
+  });
 
-  test('Getting device status', async () => {
-    await coapServer.getDeviceStatus(dimmerIp, 'shellydimmer2-98CDAC0D01BB');
-    expect(coapServer?.isListening).toBeFalsy();
-  }, 30000);
+  test('Queries a device description and status over CoAP from the server socket', async () => {
+    const peer = await createPeer();
+    const client = new CoiotServer(shelly, LogLevel.INFO, { coapPort: peer.socket.address().port, ackTimeout: 0.1, maxRetransmit: 1, maxLatency: 0.1 });
+    const requests: CoapMessage[] = [];
+    const sources: number[] = [];
+    const payloads = [Buffer.from(JSON.stringify(msg.payloadD)), Buffer.from(JSON.stringify(msg.payloadS))];
+    peer.onMessage = (data, remote): void => {
+      const request = peer.decodeCoapMessage(data);
+      const payload = requests.length === 0 ? payloads[0] : payloads[1];
+      const options = requests.length === 1 ? request.options : [];
+      requests.push(request);
+      sources.push(remote.port);
+      const reply = peer.encodeCoapMessage({ ...request, type: 2, code: 69, options, payload });
+      peer.send(reply, remote.address, remote.port);
+    };
 
-  test('Getting multicast device status', async () => {
-    await coapServer.getMulticastDeviceStatus(10);
-    expect(coapServer.isListening).toBeFalsy();
-  }, 30000);
+    try {
+      await startOnEphemeralPort(client);
+      expect(await client.getDeviceDescription('127.0.0.1', 'dimmer')).toMatchObject({ url: '/cit/d', code: '2.05', payload: payloads[0] });
+      expect(await client.getDeviceStatus('127.0.0.1', 'dimmer')).toMatchObject({ url: '/cit/s', code: '2.05', payload: payloads[1] });
+      expect(await client.getDeviceStatus('127.0.0.1', 'dimmer')).toMatchObject({ url: '/', code: '2.05', payload: payloads[1] });
+      expect(requests.map(({ code, type, options }) => ({ code, type, path: options.map(({ value }) => value.toString()).join('/') }))).toEqual([
+        { code: 1, type: 1, path: 'cit/d' },
+        { code: 1, type: 1, path: 'cit/s' },
+        { code: 1, type: 1, path: 'cit/s' },
+      ]);
+      // The requests are sent from the CoIoT server socket
+      expect(new Set(sources)).toEqual(new Set([client['coapServer']?.socket.address().port]));
+    } finally {
+      client.stop();
+      const closed = once(peer, 'close');
+      peer.socket.close();
+      await closed;
+    }
+  });
+
+  test('Retries a unicast status query and times out', async () => {
+    const peer = await createPeer();
+    const client = new CoiotServer(shelly, LogLevel.INFO, { coapPort: peer.socket.address().port, ackTimeout: 0.02, maxRetransmit: 2, maxLatency: 0.02 });
+    let received = 0;
+    peer.onMessage = (): void => {
+      received++;
+    };
+    try {
+      await startOnEphemeralPort(client);
+      await expect(client.getDeviceStatus('127.0.0.1', 'dimmer')).resolves.toBeNull();
+      expect(received).toBe(3);
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('CoIoT (coap) timeout requesting "/cit/s"'));
+    } finally {
+      client.stop();
+      const closed = once(peer, 'close');
+      peer.socket.close();
+      await closed;
+    }
+  });
+
+  test('Logs an error when a query cannot be sent', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    try {
+      await startOnEphemeralPort(client);
+      const request = vi.spyOn(Coap.prototype, 'request').mockRejectedValueOnce(new Error('send failure'));
+      await expect(client.getDeviceDescription('127.0.0.1', 'dimmer')).resolves.toBeNull();
+      request.mockRestore();
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('CoIoT (coap) error requesting "/cit/d"'));
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Collects the multicast query responses', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    const remote = (address: string): RemoteInfo => ({ address, port: 5683, family: 'IPv4' as const, size: 0 });
+    const message: CoapMessage = { version: 1, type: 2, tokenLength: 0, code: 69, messageId: 1, token: Buffer.alloc(0), options: [], payload: Buffer.from('{}') };
+    try {
+      await startOnEphemeralPort(client);
+      const request = vi.spyOn(Coap.prototype, 'request').mockResolvedValueOnce([
+        { message, rinfo: remote('192.168.1.1') },
+        { message, rinfo: remote('192.168.1.1') },
+        { message, rinfo: remote('192.168.1.2') },
+      ]);
+      await expect(client.getMulticastDeviceStatus(0.05)).resolves.toMatchObject({ code: '2.05', url: '/', rsinfo: { address: '192.168.1.1' } });
+      expect(request).toHaveBeenCalledWith({ path: ['cit', 's'], port: 5683, timeout: 50 });
+      expect(parseShellyMessageSpy).toHaveBeenCalledTimes(2);
+      request.mockRestore();
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Queries the multicast group for the device description', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    const message: CoapMessage = { version: 1, type: 2, tokenLength: 0, code: 69, messageId: 1, token: Buffer.alloc(0), options: [], payload: Buffer.from('{}') };
+    try {
+      await startOnEphemeralPort(client);
+      const request = vi.spyOn(Coap.prototype, 'request').mockResolvedValueOnce([{ message, rinfo: { address: '192.168.1.3', port: 5683, family: 'IPv4', size: 0 } }]);
+      await expect(client.getMulticastDeviceDescription(0.05)).resolves.toMatchObject({ code: '2.05', rsinfo: { address: '192.168.1.3' } });
+      expect(request).toHaveBeenCalledWith({ path: ['cit', 'd'], port: 5683, timeout: 50 });
+      request.mockRestore();
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Times out a multicast query with no responders', async () => {
+    const peer = await createPeer();
+    const client = new CoiotServer(shelly, LogLevel.INFO, { coapPort: peer.socket.address().port });
+    try {
+      await startOnEphemeralPort(client);
+      await expect(client.getMulticastDeviceStatus(0.05)).resolves.toBeNull();
+    } finally {
+      client.stop();
+      const closed = once(peer, 'close');
+      peer.socket.close();
+      await closed;
+    }
+  });
+
+  test('Cancels a pending query when stopped', async () => {
+    const peer = await createPeer();
+    const client = new CoiotServer(shelly, LogLevel.INFO, { coapPort: peer.socket.address().port });
+    try {
+      await startOnEphemeralPort(client);
+      const request = client.getDeviceStatus('127.0.0.1', 'dimmer');
+      const stopped = Promise.all([once(client, 'stopped'), once(client, 'agent_stopped')]);
+      client.stop();
+      await expect(stopped).resolves.toEqual([[], []]);
+      await expect(request).resolves.toBeNull();
+      expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('CoIoT (coap) error requesting'));
+    } finally {
+      const closed = once(peer, 'close');
+      peer.socket.close();
+      await closed;
+    }
+  });
+
+  test('Logs the query of an ignored message', async () => {
+    const client = new CoiotServer(shelly, LogLevel.DEBUG);
+    try {
+      await startOnEphemeralPort(client);
+      const socket = client['coapServer'];
+      if (!socket) throw new Error('CoIoT socket not created');
+      const message: CoapMessage = {
+        version: 1,
+        type: 1,
+        tokenLength: 0,
+        code: 1,
+        messageId: 1,
+        token: Buffer.alloc(0),
+        options: [
+          { number: COAP_OPTION_URI_PATH, value: Buffer.from('cit') },
+          { number: COAP_OPTION_URI_PATH, value: Buffer.from('d') },
+          { number: COAP_OPTION_URI_QUERY, value: Buffer.from('a=1') },
+          { number: COAP_OPTION_URI_QUERY, value: Buffer.from('b=2') },
+        ],
+      };
+      socket.onCoapMessage(message, { address: '192.168.1.4', port: 5683, family: 'IPv4', size: 0 });
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('CoIoT (coap) server ignored message'));
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('/cit/d?a=1&b=2'));
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Parses a response without payload', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    const message: CoapMessage = { version: 1, type: 2, tokenLength: 0, code: 69, messageId: 1, token: Buffer.alloc(0), options: [] };
+    try {
+      await startOnEphemeralPort(client);
+      const request = vi.spyOn(Coap.prototype, 'request').mockResolvedValueOnce([{ message, rinfo: { address: '192.168.1.5', port: 5683, family: 'IPv4', size: 0 } }]);
+      const response = await client.getMulticastDeviceStatus(0.05);
+      expect(response?.payload).toEqual(Buffer.alloc(0));
+      request.mockRestore();
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Stops retrying when the socket is replaced', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    try {
+      await startOnEphemeralPort(client);
+      const socket = client['coapServer'];
+      const request = vi.spyOn(Coap.prototype, 'request').mockImplementationOnce(async () => {
+        client['coapServer'] = undefined;
+        throw new Error('CoAP request timed out after 1 ms');
+      });
+      await expect(client.getDeviceStatus('127.0.0.1', 'dimmer')).resolves.toBeNull();
+      expect(request).toHaveBeenCalledOnce();
+      request.mockRestore();
+      client['coapServer'] = socket;
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Keeps the socket on an error after ready', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    try {
+      await startOnEphemeralPort(client);
+      const socket = client['coapServer'];
+      socket?.emit('error', new Error('late failure'));
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.ERROR, 'CoIoT (coap) server error: late failure');
+      expect(client['coapServer']).toBe(socket);
+      expect(client.isReady).toBe(true);
+    } finally {
+      client.stop();
+    }
+  });
+
+  test('Keeps the listeners when restarted while stopping', async () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    await startOnEphemeralPort(client);
+    const stopped = once(client, 'stopped');
+    client.stop();
+    await startOnEphemeralPort(client);
+    await stopped;
+    await flushAsync();
+    expect(client.listenerCount('started')).toBe(0);
+    expect(client.isListening).toBe(true);
+    const listener = vi.fn();
+    client.on('stopped', listener);
+    const restopped = once(client, 'stopped');
+    client.stop();
+    await restopped;
+    expect(listener).toHaveBeenCalledOnce();
+  });
+
+  test('Stops the listener on a setup error', () => {
+    const client = new CoiotServer(shelly, LogLevel.INFO);
+    const start = vi.spyOn(Coap.prototype, 'start').mockImplementationOnce(function (this: Coap): void {
+      this.emit('error', new Error('setup failure'));
+    });
+    const stop = vi.spyOn(Coap.prototype, 'stop');
+    client.start();
+    expect(client.isListening).toBe(false);
+    expect(client.isReady).toBe(false);
+    expect(stop).toHaveBeenCalledOnce();
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.ERROR, 'CoIoT (coap) server error: setup failure');
+    (start.mock.contexts[0] as Coap | undefined)?.emit('ready', { address: '0.0.0.0', family: 'IPv4', port: 5683 });
+    expect(client.isReady).toBe(false);
+    stop.mockRestore();
+  });
 
   test('Start server', async () => {
-    await new Promise((resolve) => {
-      coapServer.on('started', () => {
-        resolve(true);
-      });
-      coapServer.start();
+    const start = Coap.prototype.start;
+    const bind = vi.spyOn(Coap.prototype, 'start').mockImplementationOnce(function (this: Coap): void {
+      expect(this.multicastPort).toBe(5683);
+      this.multicastPort = 0;
+      start.call(this);
     });
+    try {
+      await new Promise((resolve) => {
+        coapServer.on('started', () => {
+          resolve(true);
+        });
+        coapServer.start();
+      });
+    } finally {
+      bind.mockRestore();
+    }
 
     expect(coapServer.isListening).toBeTruthy();
     expect(coapServer.isReady).toBeTruthy();
@@ -1025,14 +1313,56 @@ describe('Coap scanner', () => {
     expect(loggerLogSpy).not.toHaveBeenCalled();
   });
 
-  test('Log error, warning and request', () => {
-    (coapServer as any).coapServer.emit('error', new Error('Test error'));
-    (coapServer as any).coapServer.emit('warning', new Error('Test warning'));
-    (coapServer as any).coapServer.emit('request', msg as any, {} as any);
-    (coapServer as any).coapServer.emit('request', { ...(msg as any), code: '0.30', url: '/cit/s' }, {} as any);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.ERROR, expect.stringContaining('Test error'));
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('Test warning'));
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('Coap server got a wrong messagge code'));
+  test('Receives unicast and multicast CoIoT status publications', async () => {
+    const port = coapServer['coapServer']?.socket.address().port;
+    if (!port) throw new Error('The CoIoT listener has no port');
+    const peer = await createPeer();
+    const packet: CoapMessage = {
+      version: 1,
+      type: 1,
+      tokenLength: 0,
+      code: 30,
+      messageId: 1,
+      token: Buffer.alloc(0),
+      options: [
+        { number: COAP_OPTION_URI_PATH, value: Buffer.from('cit') },
+        { number: COAP_OPTION_URI_PATH, value: Buffer.from('s') },
+        { number: COIOT_OPTION_DEVID, value: Buffer.from('SHDW-2#483FDA825476#2') },
+        { number: COIOT_OPTION_VALIDITY, value: Buffer.from([0x96, 0x00]) },
+        { number: COIOT_OPTION_SERIAL, value: Buffer.from([0x02, 0x01]) },
+      ],
+      payload: Buffer.from(JSON.stringify({ G: [[0, 3108, 1]] })),
+    };
+
+    try {
+      // The listener joins the multicast group on the external interfaces only: send the multicast packet from the first external IPv4 address
+      const externalAddress = peer.getIpv4InterfaceAddress();
+      if (!externalAddress) throw new Error('No external IPv4 address');
+      peer.socket.setMulticastInterface(externalAddress);
+      await coapServer.registerDevice('127.0.0.1', 'shellydw2-483FDA825476', true);
+      await coapServer.registerDevice(externalAddress, 'shellydw2-483FDA825476', true);
+      peer.send(Buffer.from([0]), '127.0.0.1', port);
+      peer.send(peer.encodeCoapMessage({ ...packet, code: 1 }), '127.0.0.1', port);
+      for (const [address, host] of [
+        ['127.0.0.1', '127.0.0.1'],
+        [COAP_MULTICAST_IPV4_ADDRESS, externalAddress],
+      ]) {
+        const status = once(coapServer, 'coapupdate');
+        peer.send(peer.encodeCoapMessage(packet), address, port);
+        await expect(status).resolves.toEqual([host, { sensor: { contact_open: true } }]);
+      }
+      expect(parseShellyMessageSpy).toHaveBeenCalledTimes(2);
+      expect(parseShellyMessageSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ headers: { [COIOT_OPTION_DEVID]: 'SHDW-2#483FDA825476#2', [COIOT_OPTION_VALIDITY]: 150, [COIOT_OPTION_SERIAL]: 258 } }),
+      );
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, `validFor (150): ${CYAN}15${db} seconds`);
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.ERROR, expect.stringContaining('Error decoding CoAP message'));
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('server ignored message code'));
+    } finally {
+      const closed = once(peer, 'close');
+      peer.socket.close();
+      await closed;
+    }
   });
 
   test('Register device with registerOnly', async () => {
@@ -1052,54 +1382,14 @@ describe('Coap scanner', () => {
     (coapServer as any).deviceId.delete('127.0.0.1');
   }, 30000);
 
-  test('Start receiving', async () => {
-    expect(coapServer.isListening).toBeTruthy();
-
-    await new Promise((resolve) => {
-      const desc = coapServer.getDeviceDescription(dimmerIp, 'shellydimmer2-98CDAC0D01BB');
-      const status = coapServer.getDeviceStatus(dimmerIp, 'shellydimmer2-98CDAC0D01BB');
-
-      // Not on network, so no response
-      const timeout = setTimeout(() => {
-        // clearInterval(interval);
-        resolve(true);
-      }, 10000).unref();
-
-      Promise.all([desc, status])
-        .then(() => {
-          clearTimeout(timeout);
-          resolve(true);
-          return;
-        })
-        .catch((_err: unknown) => {
-          clearTimeout(timeout);
-          resolve(true);
-        });
-    });
-  }, 30000);
-
-  test('Stop server', async () => {
-    // setDebug(true);
-    await new Promise((resolve) => {
-      coapServer.on('stopped', (err) => {
-        expect(err).toBeUndefined();
-        resolve(true);
-      });
-      coapServer.stop();
-    });
-    // If the tests run together, the global agent is not stopped
-    /*
-    await new Promise((resolve) => {
-      coapServer.on('agent_stopped', (err) => {
-        expect(err).toBeUndefined();
-        resolve(true);
-      });
-    });
-    */
+  test('Stops the server', async () => {
+    const closed = Promise.all([once(coapServer, 'stopped'), once(coapServer, 'agent_stopped')]);
+    coapServer.stop();
+    await expect(closed).resolves.toEqual([[], []]);
     expect(coapServer.isListening).toBeFalsy();
     expect(coapServer.isReady).toBeFalsy();
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, 'Stopping CoIoT (coap) server for shelly devices...');
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, 'Stopped CoIoT (coap) server for shelly devices.');
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.DEBUG, expect.stringContaining('CoIoT (coap) server closed'));
-  }, 30000);
+  });
 });

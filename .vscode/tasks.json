@@ -359,6 +359,14 @@
       "problemMatcher": []
     },
     {
+      "label": "Test: CoiotMonitor",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "test", "--", "--coverage", "--coverage.include=src/coiotMonitor.ts", "vitest/coiotMonitor.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
       "label": "Test: LnmMonitor",
       "type": "shell",
       "command": "npx",
@@ -416,10 +424,10 @@
       "problemMatcher": []
     },
     {
-      "label": "Test: CoapServer",
+      "label": "Test: CoiotServer",
       "type": "shell",
       "command": "npx",
-      "args": ["vitest", "run", "--coverage", "--coverage.include=src/coapServer.ts", "vitest/coapServer.test.ts"],
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/coiotServer.ts", "vitest/coiotServer.test.ts"],
       "group": { "kind": "test", "isDefault": false },
       "problemMatcher": []
     },

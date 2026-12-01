@@ -79,9 +79,12 @@ describe('LnmServer', () => {
     await start(server);
     expect(server.isListening).toBe(true);
 
+    // The listener joins the multicast group on the external interfaces only: send from the first external IPv4 address
+    const externalAddress = listener(server).getIpv4InterfaceAddress();
+    if (!externalAddress) throw new Error('No external IPv4 address');
     sender = createSocket('udp4');
-    await new Promise<void>((resolve) => sender?.bind(0, '127.0.0.1', resolve));
-    sender.setMulticastInterface('127.0.0.1');
+    await new Promise<void>((resolve) => sender?.bind(0, externalAddress, resolve));
+    sender.setMulticastInterface(externalAddress);
     const status = { 'switch:0': { id: 0, output: true } };
     const events = [{ component: 'input:0', id: 0, event: 'single_push', ts: 42 }];
     const message = frame({ device: 'shelly1-aabbccddeeff', ts: 42, status, events }, Buffer.from([1, 2]));

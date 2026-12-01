@@ -9,7 +9,7 @@ import { flushAsync } from 'matterbridge/test-utils';
 import { HOMEDIR, setupTest } from 'matterbridge/test-utils/vitest';
 import { getMacAddress, wait, waiter } from 'matterbridge/utils';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { Shelly } from '../src/shelly.js';
 import { isCoverComponent, isLightComponent, isSwitchComponent } from '../src/shellyComponent.js';
 import { ShellyDevice } from '../src/shellyDevice.js';
@@ -29,9 +29,9 @@ describe('Shellies', () => {
   const firmwareGen2 = '1.7.1-gd336f31';
   const address = ['*c4:cb:76:b3:cd:1f', '*00:15:5d:58:f3:aa'];
 
-  const coapServerStartSpy = vi.spyOn(CoapServer.prototype, 'start');
-  const coapServerStopSpy = vi.spyOn(CoapServer.prototype, 'stop');
-  const coapServerRegisterDeviceSpy = vi.spyOn(CoapServer.prototype, 'registerDevice');
+  const coapServerStartSpy = vi.spyOn(CoiotServer.prototype, 'start');
+  const coapServerStopSpy = vi.spyOn(CoiotServer.prototype, 'stop');
+  const coapServerRegisterDeviceSpy = vi.spyOn(CoiotServer.prototype, 'registerDevice');
 
   beforeAll(async () => {
     shelly.dataPath = HOMEDIR;

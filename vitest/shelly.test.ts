@@ -12,7 +12,7 @@ import { AnsiLogger, CYAN, db, hk, LogLevel, MAGENTA, TimestampFormat, wr } from
 import { flushAsync } from 'matterbridge/test-utils';
 import { loggerLogSpy, setupTest } from 'matterbridge/test-utils/vitest';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { Shelly } from '../src/shelly.js';
 import { ShellyDevice } from '../src/shellyDevice.js';
 import { UdpServer } from '../src/udpServer.js';
@@ -25,8 +25,8 @@ await setupTest(NAME, false);
 vi.useFakeTimers();
 
 describe('Shellies test', () => {
-  const coapServerStartSpy = vi.spyOn(CoapServer.prototype, 'start').mockImplementation(() => {});
-  const coapServerRegisterDeviceSpy = vi.spyOn(CoapServer.prototype, 'registerDevice').mockImplementation(async () => {});
+  const coapServerStartSpy = vi.spyOn(CoiotServer.prototype, 'start').mockImplementation(() => {});
+  const coapServerRegisterDeviceSpy = vi.spyOn(CoiotServer.prototype, 'registerDevice').mockImplementation(async () => {});
   const wsServerStartSpy = vi.spyOn(WsServer.prototype, 'start').mockImplementation(() => {});
   const wsClientStartSpy = vi.spyOn(WsClient.prototype, 'start').mockImplementation(() => {});
 

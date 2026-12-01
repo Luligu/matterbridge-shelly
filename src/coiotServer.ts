@@ -1,9 +1,9 @@
 /**
- * @file src/coapServer.ts
- * @description This file contains the class CoapServer.
+ * @file src/coiotServer.ts
+ * @description This file contains the class CoiotServer.
  * @author Luca Liguori
  * @created 2024-05-01
- * @version 3.1.0
+ * @version 4.0.0
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -24,11 +24,23 @@
 /* oxlint-disable no-use-before-define */
 /* oxlint-disable complexity */
 
+import type { RemoteInfo } from 'node:dgram';
 import EventEmitter from 'node:events';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
-import coap, { Agent, type IncomingMessage, type OutgoingMessage, type ParametersUpdate, type Server } from 'coap';
+import {
+  Coap,
+  type CoapMessage,
+  type CoapResponse,
+  COAP_MULTICAST_IPV4_ADDRESS,
+  COAP_MULTICAST_PORT,
+  COAP_OPTION_URI_PATH,
+  COAP_OPTION_URI_QUERY,
+  COIOT_OPTION_DEVID,
+  COIOT_OPTION_SERIAL,
+  COIOT_OPTION_VALIDITY,
+} from 'matterbridge/dgram';
 import { AnsiLogger, BLUE, CYAN, db, debugStringify, er, hk, LogLevel, MAGENTA, nf, RESET, TimestampFormat, wr, zb } from 'matterbridge/logger';
 import { getErrorMessage } from 'matterbridge/utils';
 
@@ -37,24 +49,53 @@ import { shellyFetch } from './shellyFetch.js';
 import type { ShellyData, ShellyDataType } from './shellyTypes.js';
 import { normalizeId } from './shellyUtils.js';
 
-const COIOT_OPTION_GLOBAL_DEVID = '3332';
-const COIOT_OPTION_STATUS_VALIDITY = '3412';
-const COIOT_OPTION_STATUS_SERIAL = '3420';
+const COIOT_STATUS_PUBLISH = 30; // CoAP code 0.30
 
-const COAP_MULTICAST_ADDRESS = '224.0.1.187';
+/**
+ * Builds the URL from the URI options carried by a CoAP packet.
+ *
+ * @param {CoapMessage} message - The decoded CoAP packet.
+ * @returns {string} The resource path and any query string.
+ */
+function getCoapUrl(message: CoapMessage): string {
+  const paths: string[] = [];
+  const queries: string[] = [];
+  for (const { number, value } of message.options) {
+    if (number === COAP_OPTION_URI_PATH) paths.push(value.toString());
+    if (number === COAP_OPTION_URI_QUERY) queries.push(value.toString());
+  }
+  const query = queries.join('&');
+  return `/${paths.join('/')}${query ? `?${query}` : ''}`;
+}
 
-// oxlint-disable-next-line eslint/no-unused-vars
+/**
+ * Checks whether a CoAP request rejected because no response arrived within its timeout.
+ *
+ * @param {unknown} error - The rejection reason.
+ * @returns {boolean} True for a timeout.
+ */
+function isTimeout(error: unknown): boolean {
+  return error instanceof Error && error.message.includes('timed out');
+}
+
 interface CoIoTMessage {
-  // oxlint-disable-next-line typescript/no-explicit-any
-  msg: any;
-  host: string;
-  deviceType: string;
-  deviceId: string;
-  protocolRevision: string;
-  validFor: number;
-  serial: number;
-  // oxlint-disable-next-line typescript/no-explicit-any
-  payload: any;
+  code: string;
+  url: string;
+  rsinfo: RemoteInfo;
+  headers: {
+    [COIOT_OPTION_DEVID]?: string;
+    [COIOT_OPTION_VALIDITY]?: number;
+    [COIOT_OPTION_SERIAL]?: number;
+  };
+  payload: Buffer;
+}
+
+interface CoapParameters {
+  ackTimeout?: number;
+  ackRandomFactor?: number;
+  maxRetransmit?: number;
+  maxLatency?: number;
+  coapPort?: number;
 }
 
 interface CoIoTBlkComponent {
@@ -84,19 +125,21 @@ interface CoIoTDescription {
   range: string | string[];
 }
 
-interface CoapServerEvents {
+interface CoiotServerEvents {
   started: [];
-  stopped: [Error | undefined];
-  agent_stopped: [Error | undefined];
+  stopped: [error?: Error];
+  agent_stopped: [error?: Error];
   update: [host: string, component: string, property: string, value: ShellyDataType];
   coapupdate: [host: string, status: ShellyData];
 }
 
-export class CoapServer extends EventEmitter<CoapServerEvents> {
+/** Receives Shelly Gen 1 status updates and queries devices using CoIoT. */
+export class CoiotServer extends EventEmitter<CoiotServerEvents> {
   public readonly log;
   private readonly shelly: Shelly;
-  private readonly coapAgent: Agent;
-  private coapServer: Server | undefined;
+  private readonly parameters: CoapParameters;
+  private readonly pendingRequests = new Set<Promise<CoIoTMessage | null>>();
+  private coapServer: Coap | undefined;
   private _isListening = false;
   private _isReady = false;
   private readonly deviceDescription = new Map<string, CoIoTDescription[]>(); // host, descriptions
@@ -105,13 +148,18 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
   private readonly deviceId = new Map<string, string>(); // host, deviceId
   private _dataPath = 'temp';
 
-  constructor(shelly: Shelly, logLevel: LogLevel = LogLevel.INFO, agentParameters?: ParametersUpdate) {
+  /**
+   * Creates a Shelly CoIoT server.
+   *
+   * @param {Shelly} shelly - Shelly manager used for the HTTP fallback.
+   * @param {LogLevel} [logLevel] - Logger level.
+   * @param {CoapParameters} [parameters] - CoAP request destination port and timing overrides in seconds.
+   */
+  constructor(shelly: Shelly, logLevel: LogLevel = LogLevel.INFO, parameters: CoapParameters = {}) {
     super();
     this.shelly = shelly;
-    this.log = new AnsiLogger({ logName: 'ShellyCoapServer', logTimestampFormat: TimestampFormat.TIME_MILLIS, logLevel });
-    this.coapAgent = new Agent({ type: 'udp4', parameters: { maxRetransmit: 3, ...agentParameters } });
-
-    this.registerShellyOptions();
+    this.log = new AnsiLogger({ logName: 'ShellyCoiotServer', logTimestampFormat: TimestampFormat.TIME_MILLIS, logLevel });
+    this.parameters = parameters;
   }
 
   /**
@@ -142,209 +190,171 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
   }
 
   /**
-   * Retrieves the device description from the specified host using CoAP protocol.
+   * Retrieves the device description from the specified host.
+   * The request is sent from the CoIoT server socket: the server must be ready.
    *
-   * @param {string} host The host from which to retrieve the device description.
-   * @param {string} id - The id to request the device description from.
-   * @returns {Promise<IncomingMessage | null>} A Promise that resolves with the IncomingMessage object representing the response, or null if the request times out.
+   * @param {string} host - The host to query.
+   * @param {string} id - The Shelly device ID.
+   * @returns {Promise<CoIoTMessage | null>} The response, or null if the server is not ready or the request fails or times out.
    */
-  async getDeviceDescription(host: string, id: string): Promise<IncomingMessage | null> {
-    this.log.debug(`Requesting CoIoT (coap) device description from ${hk}${id}${db} host ${zb}${host}${db}...`);
-
-    return new Promise((resolve) => {
-      coap
-        .request({
-          agent: this.coapAgent,
-          host,
-          method: 'GET',
-          pathname: '/cit/d',
-          retrySend: 0,
-        })
-        .on(
-          'response',
-          /* v8 ignore next */ (msg: IncomingMessage) => {
-            this.log.debug(`CoIoT (coap) received device description ("/cit/d") code ${BLUE}${msg.code}${db} url ${BLUE}${msg.url}${db} rsinfo ${debugStringify(msg.rsinfo)}:`);
-            msg.url = '/cit/d';
-            this.parseShellyMessage(msg);
-            resolve(msg);
-          },
-        )
-        .on(
-          'timeout',
-          /* v8 ignore next */ (err) => {
-            this.log.warn(`CoIoT (coap) timeout requesting device description ("/cit/d") from ${hk}${id}${wr} host ${zb}${host}${wr}: ${getErrorMessage(err)}`);
-            resolve(null);
-          },
-        )
-        .on(
-          'error',
-          /* v8 ignore next */ (err) => {
-            this.log.warn(`CoIoT (coap) error requesting device description ("/cit/d") from ${hk}${id}${wr} host ${zb}${host}${wr}: ${getErrorMessage(err)}`);
-            resolve(null);
-          },
-        )
-        .end();
-      this.log.debug(`Sent CoIoT (coap) device description request to ${hk}${id}${db} host ${zb}${host}${db}.`);
-    });
+  async getDeviceDescription(host: string, id: string): Promise<CoIoTMessage | null> {
+    return this.requestDevice('/cit/d', host, id);
   }
 
   /**
    * Retrieves the device status from the specified host.
+   * The request is sent from the CoIoT server socket: the server must be ready.
    *
-   * @param {string} host - The host to request the device status from.
-   * @param {string} id - The id to request the device status from.
-   * @returns {Promise<IncomingMessage | null>} A Promise that resolves with the IncomingMessage containing the device status, or null if the request times out.
+   * @param {string} host - The host to query.
+   * @param {string} id - The Shelly device ID.
+   * @returns {Promise<CoIoTMessage | null>} The response, or null if the server is not ready or the request fails or times out.
    */
-  async getDeviceStatus(host: string, id: string): Promise<IncomingMessage | null> {
-    this.log.debug(`Requesting CoIoT (coap) device status from ${hk}${id}${db} host ${zb}${host}${db}...`);
-
-    return new Promise((resolve) => {
-      coap
-        .request({
-          agent: this.coapAgent,
-          host,
-          method: 'GET',
-          pathname: '/cit/s',
-        })
-        .on(
-          'response',
-          /* v8 ignore next */ (msg: IncomingMessage) => {
-            this.log.debug(`CoIoT (coap) received device status ("/cit/s") code ${BLUE}${msg.code}${db} url ${BLUE}${msg.url}${db} rsinfo ${debugStringify(msg.rsinfo)}:`);
-            this.parseShellyMessage(msg);
-            resolve(msg);
-          },
-        )
-        .on(
-          'timeout',
-          /* v8 ignore next */ (err) => {
-            this.log.warn(`CoIoT (coap) timeout requesting device status ("/cit/s") from ${hk}${id}${wr} host ${zb}${host}${wr}: ${getErrorMessage(err)}`);
-            resolve(null);
-          },
-        )
-        .on(
-          'error',
-          /* v8 ignore next */ (err) => {
-            this.log.warn(`CoIoT (coap) error requesting device status ("/cit/s") from ${hk}${id}${wr} host ${zb}${host}${wr}: ${getErrorMessage(err)}`);
-            resolve(null);
-          },
-        )
-        .end();
-      this.log.debug(`Sent CoIoT (coap) device status request to ${hk}${id}${db} host ${zb}${host}${db}.`);
-    });
+  async getDeviceStatus(host: string, id: string): Promise<CoIoTMessage | null> {
+    return this.requestDevice('/cit/s', host, id);
   }
 
   /**
-   * Retrieves the multicast device status using CoIoT (coap) protocol.
+   * Queries the CoIoT multicast group for device description and parses every response received within the timeout.
+   * The request is sent from the CoIoT server socket: the server must be ready.
    *
-   * @param {number} timeout The timeout value in seconds (default: 60)
-   * @returns {Promise<IncomingMessage | null>} A Promise that resolves with the IncomingMessage object or null if an error occurs or the timeout is reached.
+   * @param {number} timeout - Time in seconds to collect responses.
+   * @returns {Promise<CoIoTMessage | null>} The first response, or null if the server is not ready, the request fails or no device responds.
    */
-  async getMulticastDeviceStatus(timeout: number = 60): Promise<IncomingMessage | null> {
-    this.log.debug('Requesting CoIoT (coap) multicast device status...');
-
-    // oxlint-disable-next-line eslint/no-unused-vars
-    return new Promise((resolve, reject) => {
-      this.log.debug('Sending CoAP multicast request...');
-      // oxlint-disable-next-line eslint/no-unused-vars
-      const response = coap
-        .request({
-          agent: this.coapAgent,
-          host: COAP_MULTICAST_ADDRESS,
-          method: 'GET',
-          pathname: '/cit/s',
-          multicast: true,
-          multicastTimeout: timeout * 1000,
-        })
-        .on(
-          'response',
-          /* v8 ignore next */ (msg: IncomingMessage) => {
-            this.log.debug(`Multicast device status code ${BLUE}${msg.code}${db} url ${BLUE}${msg.url}${db} rsinfo ${debugStringify(msg.rsinfo)}:`);
-            this.parseShellyMessage(msg);
-            resolve(msg);
-          },
-        )
-        .on(
-          'timeout',
-          /* v8 ignore next */ (err) => {
-            this.log.warn(`CoIoT (coap) timeout requesting multicast device status ("/cit/s"): ${getErrorMessage(err)}`);
-            resolve(null);
-          },
-        )
-        .on(
-          'error',
-          /* v8 ignore next */ (err) => {
-            this.log.warn(`CoIoT (coap) error requesting multicast device status ("/cit/s"): ${getErrorMessage(err)}`);
-            resolve(null);
-          },
-        )
-        .end();
-      this.log.debug('Sent CoIoT (coap) multicast device status request');
-    });
+  async getMulticastDeviceDescription(timeout: number = 60): Promise<CoIoTMessage | null> {
+    return this.requestDevice('/cit/d', COAP_MULTICAST_IPV4_ADDRESS, undefined, timeout);
   }
 
   /**
-   * Register the Shelly CoIoT options with the coap server.
+   * Queries the CoIoT multicast group for device status and parses every response received within the timeout.
+   * The request is sent from the CoIoT server socket: the server must be ready.
+   *
+   * @param {number} timeout - Time in seconds to collect responses.
+   * @returns {Promise<CoIoTMessage | null>} The first response, or null if the server is not ready, the request fails or no device responds.
    */
-  private registerShellyOptions(): void {
-    coap.registerOption(
-      COIOT_OPTION_GLOBAL_DEVID,
-      /* v8 ignore next */ (str) => {
-        // Ensure that 'str' is a string
-        if (typeof str === 'string' || (str && typeof str.toString === 'function')) {
-          return Buffer.from(str.toString());
-        }
-        // Handle null or incompatible types explicitly
-        throw new TypeError('Expected a string for GLOBAL_DEVID');
-      },
-      /* v8 ignore next */ (buf) => buf.toString(),
-    );
+  async getMulticastDeviceStatus(timeout: number = 60): Promise<CoIoTMessage | null> {
+    return this.requestDevice('/cit/s', COAP_MULTICAST_IPV4_ADDRESS, undefined, timeout);
+  }
 
-    coap.registerOption(
-      COIOT_OPTION_STATUS_VALIDITY,
-      /* v8 ignore next */ (str) => {
-        // Convert to integer and then to Buffer
-        if (typeof str === 'string') {
-          // Create a new Buffer and write the integer
-          const buffer = Buffer.alloc(2); // Allocate buffer of 2 bytes
-          buffer.writeUInt16LE(Number.parseInt(str, 10), 0); // Write to buffer
-          return buffer; // Return the buffer
-        }
-        // Handle null or non-string types explicitly
-        throw new TypeError('Expected a string for STATUS_VALIDITY');
-      },
-      /* v8 ignore next */ (buf) => buf.readUInt16LE(0),
-    );
+  /**
+   * Applies the server log level to the CoAP socket logger: the socket logs every packet at info level, so it only logs at debug level.
+   *
+   * @param {Coap} socket - The CoAP socket.
+   */
+  private syncSocketLogLevel(socket: Coap): void {
+    socket.log.logLevel = this.log.logLevel === LogLevel.DEBUG ? LogLevel.DEBUG : LogLevel.WARN;
+  }
 
-    coap.registerOption(
-      COIOT_OPTION_STATUS_SERIAL,
-      /* v8 ignore next */ (str) => {
-        // Convert to integer and then to Buffer
-        if (typeof str === 'string') {
-          // Create a new Buffer and write the integer
-          const buffer = Buffer.alloc(2); // Allocate buffer of 2 bytes
-          buffer.writeUInt16LE(Number.parseInt(str, 10), 0); // Write to buffer
-          return buffer; // Return the buffer
+  /**
+   * Sends a CoIoT GET with {@link Coap.request} from the server socket and parses the responses.
+   *
+   * @param {'/cit/d' | '/cit/s'} url - CoIoT resource path.
+   * @param {string} host - Device address or multicast group.
+   * @param {string} [id] - Shelly device ID for logging.
+   * @param {number} [multicastTimeout] - Multicast collection time in seconds. Omit for a unicast GET.
+   * @returns {Promise<CoIoTMessage | null>} The first response, or null if the server is not ready or the request fails or times out.
+   */
+  private async requestDevice(url: '/cit/d' | '/cit/s', host: string, id?: string, multicastTimeout?: number): Promise<CoIoTMessage | null> {
+    const target = multicastTimeout === undefined ? `${hk}${id}${db} host ${zb}${host}${db}` : 'multicast';
+    const socket = this.coapServer;
+    if (!socket || !this._isReady) {
+      this.log.warn(`CoIoT (coap) server not ready requesting "${url}" from ${target}`);
+      return null;
+    }
+    const request = this.sendRequest(socket, url, host, target, multicastTimeout);
+    this.pendingRequests.add(request);
+    try {
+      return await request;
+    } finally {
+      this.pendingRequests.delete(request);
+    }
+  }
+
+  /**
+   * Sends the CoIoT GET and converts the responses. A unicast GET is retried with an exponential backoff until the exchange lifetime expires.
+   *
+   * @param {Coap} socket - The CoIoT server socket.
+   * @param {'/cit/d' | '/cit/s'} url - CoIoT resource path.
+   * @param {string} host - Device address or multicast group.
+   * @param {string} target - The target description for logging.
+   * @param {number} [multicastTimeout] - Multicast collection time in seconds. Omit for a unicast GET.
+   * @returns {Promise<CoIoTMessage | null>} The first response, or null if the request fails or times out.
+   */
+  private async sendRequest(socket: Coap, url: '/cit/d' | '/cit/s', host: string, target: string, multicastTimeout?: number): Promise<CoIoTMessage | null> {
+    const { ackTimeout = 2, ackRandomFactor = 1.5, maxRetransmit = 3, maxLatency = 100, coapPort = COAP_MULTICAST_PORT } = this.parameters;
+    const requestPath = url.slice(1).split('/');
+    this.log.debug(`Requesting CoIoT (coap) "${url}" from ${target}...`);
+    try {
+      let responses: CoapResponse[] = [];
+      if (multicastTimeout === undefined) {
+        const retries = url === '/cit/d' ? 0 : maxRetransmit;
+        const deadline = Date.now() + (ackTimeout * (2 ** maxRetransmit - 1) * ackRandomFactor + 2 * maxLatency + ackTimeout) * 1000;
+        let delay = 1000 * ackTimeout * (1 + (ackRandomFactor - 1) * Math.random());
+        for (let attempt = 0; attempt <= retries && responses.length === 0; attempt++, delay *= 2) {
+          if (this.coapServer !== socket) return null;
+          const timeout = attempt === retries ? Math.max(deadline - Date.now(), 1) : delay;
+          try {
+            responses = await socket.request({ path: requestPath, address: host, port: coapPort, timeout });
+          } catch (error) {
+            if (!isTimeout(error)) throw error;
+          }
         }
-        // Handle null or non-string types explicitly
-        throw new TypeError('Expected a string for STATUS_SERIAL');
-      },
-      /* v8 ignore next */ (buf) => buf.readUInt16LE(0),
-    );
+      } else {
+        responses = await socket.request({ path: requestPath, port: coapPort, timeout: multicastTimeout * 1000 });
+      }
+      if (responses.length === 0) {
+        this.log.warn(`CoIoT (coap) timeout requesting "${url}" from ${target}`);
+        return null;
+      }
+      const responders = new Set<string>();
+      const messages: CoIoTMessage[] = [];
+      for (const { message, rinfo } of responses) {
+        if (responders.has(rinfo.address)) continue;
+        responders.add(rinfo.address);
+        const response = this.toCoIoTMessage(socket, message, rinfo, url === '/cit/d' ? url : getCoapUrl(message));
+        this.log.debug(`CoIoT (coap) received response for "${url}" from ${target} code ${BLUE}${response.code}${db} rsinfo ${debugStringify(rinfo)}`);
+        this.parseShellyMessage(response);
+        messages.push(response);
+      }
+      return messages[0];
+    } catch (error) {
+      if (this.coapServer === socket) this.log.warn(`CoIoT (coap) error requesting "${url}" from ${target}: ${getErrorMessage(error)}`);
+      return null;
+    }
+  }
+
+  /**
+   * Converts Matterbridge CoAP options into the values consumed by the Shelly parser.
+   *
+   * @param {Coap} transport - CoAP transport used to format the response code.
+   * @param {CoapMessage} message - Decoded CoAP packet.
+   * @param {RemoteInfo} remote - Packet source.
+   * @param {string} url - CoIoT resource path.
+   * @returns {CoIoTMessage} The message and decoded CoIoT headers.
+   */
+  private toCoIoTMessage(transport: Coap, message: CoapMessage, remote: RemoteInfo, url: string): CoIoTMessage {
+    const headers: CoIoTMessage['headers'] = {};
+    for (const { number, value } of message.options) {
+      if (number === COIOT_OPTION_DEVID) headers[number] = value.toString();
+      else if ((number === COIOT_OPTION_VALIDITY || number === COIOT_OPTION_SERIAL) && value.length === 2) {
+        // Shelly Gen 1 firmware sends both numeric CoIoT options in little-endian byte order.
+        headers[number] = value.readUInt16LE();
+      }
+    }
+    return { code: transport.coapCodeToString(message.code), url, rsinfo: remote, headers, payload: message.payload ?? Buffer.alloc(0) };
   }
 
   /**
    * Parses the Shelly message received from the CoIoT (coap) response.
    *
-   * @param {IncomingMessage} msg - The incoming message object.
+   * @param {CoIoTMessage} msg - The incoming message object.
    * @returns {ShellyData | CoIoTDescription[] | undefined} The parsed Shelly data or CoIoT description, or undefined if the device ID is not found.
    */
-  private parseShellyMessage(msg: IncomingMessage): ShellyData | CoIoTDescription[] | undefined {
+  private parseShellyMessage(msg: CoIoTMessage): ShellyData | CoIoTDescription[] | undefined {
     if (!this.deviceId.get(msg.rsinfo.address)) return undefined;
     this.log.debug(`Parsing CoIoT (coap) response from device ${hk}${this.deviceId.get(msg.rsinfo.address)}${db} host ${zb}${msg.rsinfo.address}${db}...`);
 
     const host = msg.rsinfo.address;
-    // oxlint-disable-next-line typescript/no-explicit-any typescript/no-unsafe-type-assertion
-    const headers = msg.headers as any;
+    const { headers } = msg;
 
     const code = msg.code;
     const url = msg.url;
@@ -357,16 +367,16 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
     let payload;
 
     // v8 ignore else
-    if (headers[COIOT_OPTION_GLOBAL_DEVID]) {
-      const parts = headers[COIOT_OPTION_GLOBAL_DEVID].split('#');
+    if (headers[COIOT_OPTION_DEVID]) {
+      const parts = headers[COIOT_OPTION_DEVID].split('#');
       deviceModel = parts[0];
       deviceMac = parts[1];
       protocolRevision = parts[2];
     }
 
     // v8 ignore else
-    if (headers[COIOT_OPTION_STATUS_VALIDITY]) {
-      validity = headers[COIOT_OPTION_STATUS_VALIDITY];
+    if (headers[COIOT_OPTION_VALIDITY]) {
+      validity = headers[COIOT_OPTION_VALIDITY];
       // oxlint-disable-next-line no-bitwise
       if ((validity & 1) === 0) {
         validFor = Math.floor(validity / 10);
@@ -376,8 +386,8 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
     }
 
     // v8 ignore else
-    if (headers[COIOT_OPTION_STATUS_SERIAL]) {
-      serial = headers[COIOT_OPTION_STATUS_SERIAL];
+    if (headers[COIOT_OPTION_SERIAL]) {
+      serial = headers[COIOT_OPTION_SERIAL];
     }
 
     if (url === '/cit/s' && this.deviceSerial.get(host) === serial && !['SHDW-1', 'SHDW-2'].includes(deviceModel)) {
@@ -666,40 +676,43 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
 
   /**
    * Listens for status updates from the CoAP server.
+   * The same socket sends the CoIoT requests: {@link Coap.request} matches their responses by token.
    */
   private listenForStatusUpdates(): void {
-    this.coapServer = coap.createServer({
-      multicastAddress: COAP_MULTICAST_ADDRESS,
-    });
-
-    this.coapServer.on('error', (err) => {
-      this.log.error(`CoIoT (coap) server error: ${getErrorMessage(err)}`);
-    });
-
-    this.coapServer.on('warning', (err) => {
-      this.log.warn(`CoIoT (coap) server warning: ${getErrorMessage(err)}`);
-    });
-
-    this.coapServer.on('request', (msg: IncomingMessage, _res: OutgoingMessage) => {
-      this.log.debug(`CoIoT (coap) server recevived a messagge code ${BLUE}${msg.code}${db} url ${BLUE}${msg.url}${db} rsinfo ${debugStringify(msg.rsinfo)}`);
-      if (msg.code === '0.30' && msg.url === '/cit/s') {
-        this.parseShellyMessage(msg);
+    const server = new Coap('ShellyCoiotSocket', COAP_MULTICAST_IPV4_ADDRESS, COAP_MULTICAST_PORT, 'udp4', true, undefined, '0.0.0.0', '0.0.0.0');
+    this.syncSocketLogLevel(server);
+    server.logCoapMessage = (): void => {
+      // The server logs the CoIoT messages it handles.
+    };
+    server.onCoapMessage = (message, remote): void => {
+      this.syncSocketLogLevel(server);
+      const url = getCoapUrl(message);
+      const code = server.coapCodeToString(message.code);
+      this.log.debug(`CoIoT (coap) server received message code ${BLUE}${code}${db} url ${BLUE}${url}${db} rsinfo ${debugStringify(remote)}`);
+      if (message.code === COIOT_STATUS_PUBLISH && url === '/cit/s') {
+        this.parseShellyMessage(this.toCoIoTMessage(server, message, remote, url));
       } else {
-        this.log.debug(`Coap server got a wrong messagge code ${BLUE}${msg.code}${db} url ${BLUE}${msg.url}${db} rsinfo ${db}${debugStringify(msg.rsinfo)}...`);
-        // console.log(msg);
+        this.log.debug(`CoIoT (coap) server ignored message code ${BLUE}${code}${db} url ${BLUE}${url}${db}`);
+      }
+    };
+    this.coapServer = server;
+
+    server.on('error', (error) => {
+      this.log.error(`CoIoT (coap) server error: ${getErrorMessage(error)}`);
+      if (this.coapServer === server && !this._isReady) {
+        this.coapServer = undefined;
+        this._isListening = false;
+        server.stop();
       }
     });
 
-    this.coapServer.listen((err) => {
-      /* v8 ignore next if */
-      if (err) {
-        this.log.error(`CoIoT (coap) server error: ${err.message}`);
-      } else {
-        this._isReady = true;
-        this.log.info('CoIoT (coap) server is listening on port 5683...');
-        this.emit('started');
-      }
+    server.once('ready', ({ port }) => {
+      if (this.coapServer !== server) return;
+      this._isReady = true;
+      this.log.info(`CoIoT (coap) server is listening on port ${port}...`);
+      this.emit('started');
     });
+    server.start();
   }
 
   /**
@@ -721,19 +734,19 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
         /* v8 ignore next else */
         if (msg?.blk && msg.sen) {
           // Simulate a CoAP message to use the same code
-          const coapMessage = {
-            rsinfo: { address: host, port: 5683, family: 'IPv4' },
+          const payload = Buffer.from(JSON.stringify(msg));
+          const coapMessage: CoIoTMessage = {
+            rsinfo: { address: host, port: COAP_MULTICAST_PORT, family: 'IPv4', size: payload.length },
             headers: {
-              [COIOT_OPTION_GLOBAL_DEVID]: `${normalizeId(id).type}#${normalizeId(id).mac}#2`,
-              [COIOT_OPTION_STATUS_VALIDITY]: 0,
-              [COIOT_OPTION_STATUS_SERIAL]: 0,
+              [COIOT_OPTION_DEVID]: `${normalizeId(id).type}#${normalizeId(id).mac}#2`,
+              [COIOT_OPTION_VALIDITY]: 0,
+              [COIOT_OPTION_SERIAL]: 0,
             },
             url: '/cit/d',
-            payload: Buffer.from(JSON.stringify(msg)),
+            payload,
             code: '2.05',
           };
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-          this.parseShellyMessage(coapMessage as unknown as IncomingMessage);
+          this.parseShellyMessage(coapMessage);
           this.log.debug(`***Registered CoIoT (coap) ${CYAN}/cit/d${db} for device ${hk}${id}${db} host ${zb}${host}${db} with fetch`);
         } else {
           this.log.debug(`****Invalid response registering device ${hk}${id}${db} host ${zb}${host}${db} with fetch`);
@@ -745,15 +758,6 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
           this.log.debug(`****Error registering device ${hk}${id}${db} host ${zb}${host}${db} with fetch: ${getErrorMessage(error)}`);
         },
       );
-    /*
-    this.log.debug(`Registering device ${hk}${id}${db} host ${zb}${host}${db} with coap...`);
-    this.getDeviceDescription(host, id).then((msg) => {
-      if (msg) this.log.debug(`Registered CoIoT (coap) ${CYAN}/cit/d${db} for device ${hk}${id}${db} host ${zb}${host}${db}.`);
-      this.getDeviceStatus(host, id).then((msg) => {
-        if (msg) this.log.debug(`Registered CoIoT (coap) ${CYAN}/cit/s${db} for device ${hk}${id}${db} host ${zb}${host}${db}.`);
-      });
-    });
-    */
   }
 
   /**
@@ -768,44 +772,32 @@ export class CoapServer extends EventEmitter<CoapServerEvents> {
     this.log.info('Started CoIoT (coap) server for shelly devices.');
   }
 
-  /**
-   * Stops the CoIoT (coap) server for shelly devices.
-   *
-   * @remarks
-   * This method stops the CoIoT server by performing the following actions:
-   * - Logs a message indicating the server is being stopped.
-   * - Removes all event listeners.
-   * - Closes the `coapServer` if it exists.
-   * - Closes the global agent.
-   * - Clears the `devices` map.
-   * - Logs a message indicating the server has been stopped.
-   */
+  /** Stops the CoIoT listener and cancels pending CoAP queries. */
   stop(): void {
     this.log.info('Stopping CoIoT (coap) server for shelly devices...');
+    const server = this.coapServer;
+    this.coapServer = undefined;
     this._isListening = false;
-    // The server and the agent close in any order: remove the listeners only when both are closed, so 'stopped' and 'agent_stopped' always reach them
-    let pendingCloses = this.coapServer ? 2 : 1;
-    const onClosed = (): void => {
-      pendingCloses -= 1;
-      if (pendingCloses === 0) this.removeAllListeners();
-    };
-    /* v8 ignore else */
-    if (this.coapServer)
-      this.coapServer.close((err?: Error) => {
-        this._isReady = false;
-        /* v8 ignore next */
-        this.log.debug(`CoIoT (coap) server closed${err ? ' with error ' + err.message : ''}.`);
-        this.emit('stopped', err);
-        onClosed();
+    this._isReady = false;
+    const serverClosed =
+      server &&
+      new Promise<void>((resolve) => {
+        server.once('close', () => {
+          this.log.debug('CoIoT (coap) server closed.');
+          this.emit('stopped');
+          resolve();
+        });
+        // Stopping the socket rejects its pending requests.
+        server.stop();
       });
-
-    this.coapAgent.close(
-      /* v8 ignore next */ (err?: Error) => {
-        this.log.debug(`CoIoT (coap) agent closed${err ? ' with error ' + err.message : ''}.`);
-        this.emit('agent_stopped', err);
-        onClosed();
-      },
-    );
+    const requestsClosed = Promise.allSettled(this.pendingRequests).then(() => {
+      this.log.debug('CoIoT (coap) agent closed.');
+      return this.emit('agent_stopped');
+    });
+    void Promise.all([serverClosed, requestsClosed]).then(() => {
+      if (!this._isListening) this.removeAllListeners();
+      return;
+    });
     this.deviceDescription.clear();
     this.deviceId.clear();
     this.deviceSerial.clear();

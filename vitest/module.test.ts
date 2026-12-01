@@ -56,7 +56,7 @@ import {
 } from 'matterbridge/test-utils/vitest';
 import { waiter } from 'matterbridge/utils';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { type DiscoveredDevice, MdnsScanner } from '../src/mdnsScanner.js';
 import initializePlugin, { ShellyPlatform, type ShellyPlatformConfig } from '../src/module.js';
 import type { Shelly } from '../src/shelly.js';
@@ -115,9 +115,9 @@ describe('ShellyPlatform', () => {
 
   // const address = 'c4:cb:76:b3:cd:1f';
 
-  const coapServerStartSpy = vi.spyOn(CoapServer.prototype, 'start').mockImplementation(() => {});
-  const coapServerStopSpy = vi.spyOn(CoapServer.prototype, 'stop').mockImplementation(() => {});
-  const coapServerRegisterDeviceSpy = vi.spyOn(CoapServer.prototype, 'registerDevice').mockImplementation(async (host: string, id: string, registerOnly: boolean) => {});
+  const coapServerStartSpy = vi.spyOn(CoiotServer.prototype, 'start').mockImplementation(() => {});
+  const coapServerStopSpy = vi.spyOn(CoiotServer.prototype, 'stop').mockImplementation(() => {});
+  const coapServerRegisterDeviceSpy = vi.spyOn(CoiotServer.prototype, 'registerDevice').mockImplementation(async (host: string, id: string, registerOnly: boolean) => {});
   const wsServerStartSpy = vi.spyOn(WsServer.prototype, 'start').mockImplementation(() => {});
   const wsServerStopSpy = vi.spyOn(WsServer.prototype, 'stop').mockImplementation(() => {});
   const wsClientStartSpy = vi.spyOn(WsClient.prototype, 'start').mockImplementation(() => {});

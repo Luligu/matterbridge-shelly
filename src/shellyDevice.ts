@@ -3,7 +3,7 @@
  * @description This file contains the class ShellyDevice.
  * @author Luca Liguori
  * @created 2024-05-01
- * @version 3.2.1
+ * @version 3.2.2
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -964,7 +964,7 @@ export class ShellyDevice extends EventEmitter<ShellyDeviceEvents> {
       });
     }
 
-    // Emitted when a sleepy device wakes up by WsServer and CoapServer (via Shelly.on('update')). We update the cache file and register the device with Coap.
+    // Emitted when a sleepy device wakes up by WsServer and CoiotServer (via Shelly.on('update')). We update the cache file and register the device with Coap.
     // oxlint-disable-next-line typescript/no-misused-promises
     device.on('awake', async () => {
       log.debug(`Device ${hk}${device.id}${db} host ${zb}${device.host}${db} is awake (cached: ${device.cached}).`);

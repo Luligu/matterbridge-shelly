@@ -35,7 +35,7 @@ Features:
 - Shelly devices report Matter test vendor ID `0xfff1` and product ID `0x8000`, allowing Home Assistant to use `ha_entitylabel` endpoint labels when provided.
 - Devices expose Grid/Battery semantic tags for their own power supply. These tags do not classify the circuits measured by power meters.
 - Shellies are controlled locally, eliminating the need for cloud or MQTT (which can both be disabled).
-- Shelly Gen 1 devices are controlled using the CoIoT protocol (see the note below).
+- Shelly Gen 1 devices send CoIoT updates to Matterbridge's built-in CoAP listener (see the note below).
 - Shelly Gen 2, Gen 3 and Gen 4 devices are controlled using WebSocket. Starting with release 2.6.0, it is possible to use [RPC over UDP](README.md#how-to-configure-rpc-over-udp) instead of websocket.
 - The Matter device takes the name configured in the Shelly device's web page (each Shelly device must have a different name).
 - Each device can be excluded or included using its name, id or mac address. Refer to the [COMPONENTS.md documentation.](https://github.com/Luligu/matterbridge-shelly/blob/main/COMPONENTS.md)
@@ -113,7 +113,7 @@ In the Shelly device web UI go to "Settings", then "RPC over UDP", enable it and
 
 ### Monitor prerequisites
 
-Both `shelly-udp` and `shelly-lnm` load the `matterbridge` package at startup.
+The `shelly-udp`, `shelly-lnm`, and `shelly-coiot` monitors load the `matterbridge` package at startup.
 
 - For a global installation, install `matterbridge` and `matterbridge-shelly` in the same global npm prefix.
 - For a source checkout or a linked plugin, install Matterbridge globally first. In the plugin checkout, run `npm run link` to make Matterbridge available to the monitors, then run `npm run build`.
@@ -121,6 +121,12 @@ Both `shelly-udp` and `shelly-lnm` load the `matterbridge` package at startup.
 Run `node ./bin/shelly-udp.js` from the checkout or `shelly-udp` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-udp --help` (or `node ./bin/shelly-udp.js --help`) to see all options.
 
 On the Matterbridge host, stop Matterbridge before starting the monitor on port `8585`. The running Shelly plugin already listens on that port. To keep Matterbridge running, start the monitor on a free port, for example `shelly-udp --port 8586`, and temporarily set the Shelly device's RPC over UDP destination to `<monitor-ipv4>:8586`. Restore the original destination after monitoring.
+
+## Shelly Gen 1 CoIoT monitor
+
+The `shelly-coiot` command listens for CoIoT messages on UDP port `5683` and joins multicast group `224.0.1.187`. It shows the device identifier, CoAP code, decoded Shelly options (model, MAC, protocol revision, validity, and serial), and decoded payload. With `--request [seconds]` it also sends a multicast `/cit/d` request on start and then every `seconds` (10 by default, `0` sends it once), so the devices that are awake answer with their description. For unicast monitoring on the Matterbridge host, stop Matterbridge before starting the monitor so it receives the packets sent to port `5683`.
+
+Follow the [monitor prerequisites](#monitor-prerequisites), then run `node ./bin/shelly-coiot.js` from the checkout or `shelly-coiot` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-coiot --help` to see all options.
 
 ## Local Network Messaging
 
