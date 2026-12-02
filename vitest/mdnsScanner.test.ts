@@ -1344,6 +1344,26 @@ describe('Shellies MdnsScanner test', () => {
     vi.useRealTimers();
   });
 
+  test('Listen only and debug a query without questions', () => {
+    mdns.start(undefined, 0, '127.0.0.1', 'udp4', true);
+    const scanner = (mdns as any).scanner;
+    const rinfo: RemoteInfo = { address: '192.168.1.201', family: 'IPv4', port: 5353, size: 0 };
+
+    // With sendQueries disabled sendQuery() sends nothing
+    const scannerSendQuerySpy = vi.spyOn(scanner, 'sendQuery').mockImplementation(() => {});
+    mdns.sendQueries = false;
+    mdns.sendQuery();
+    expect(scannerSendQuerySpy).not.toHaveBeenCalled();
+    mdns.sendQueries = true;
+
+    // In debug mode a query without questions is not logged
+    const logMdnsMessageSpy = vi.spyOn(scanner, 'logMdnsMessage');
+    scanner.onQuery(rinfo, { ...toMdnsMessage({}), questions: undefined });
+    expect(logMdnsMessageSpy).not.toHaveBeenCalled();
+
+    mdns.stop();
+  });
+
   test('Save response', async () => {
     expect(mdns).not.toBeUndefined();
     expect(mdns.isScanning).toBeFalsy();

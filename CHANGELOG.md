@@ -43,7 +43,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [lnm]: Add a standalone multicast listener for Shelly LNM status and event messages.
 - [lnm]: Add a standalone `shelly-lnm` command to monitor LNM messages.
 - [udp]: Add a standalone `shelly-udp` command to monitor UDP RPC messages.
-- [coiot]: Add a standalone `shelly-coiot` command to monitor Shelly Gen 1 CoIoT messages, with `--request` to send multicast `/cit/d` requests.
+- [coiot]: Add a standalone `shelly-coiot` command to monitor Shelly Gen 1 CoIoT messages, with `--request` to send multicast `/cit/s` and `/cit/d` requests.
 - [mdns]: Add a standalone `shelly-mdns` command to monitor the Shelly devices discovered with mDNS.
 - [mdns]: `shelly-mdns` only listens by default and sends the mDNS queries with `--query`; the verbose output logs only the Shelly messages.
 - [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).

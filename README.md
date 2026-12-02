@@ -124,7 +124,7 @@ On the Matterbridge host, stop Matterbridge before starting the monitor on port 
 
 ## Shelly Gen 1 CoIoT monitor
 
-The `shelly-coiot` command listens for CoIoT messages on UDP port `5683` and joins multicast group `224.0.1.187`. It shows the device identifier, CoAP code, decoded Shelly options (model, MAC, protocol revision, validity, and serial), and decoded payload. With `--request [seconds]` it also sends a multicast `/cit/d` request on start and then every `seconds` (10 by default, `0` sends it once), so the devices that are awake answer with their description. For unicast monitoring on the Matterbridge host, stop Matterbridge before starting the monitor so it receives the packets sent to port `5683`.
+The `shelly-coiot` command listens for CoIoT messages on UDP port `5683` and joins multicast group `224.0.1.187`. It shows the device identifier, CoAP code, decoded Shelly options (model, MAC, protocol revision, validity, and serial), and decoded payload. With `--request [seconds]` it also sends multicast `/cit/s` and `/cit/d` requests on start and then every `seconds` (10 by default, `0` sends them once), so the devices that are awake answer with their status and description. For unicast monitoring on the Matterbridge host, stop Matterbridge before starting the monitor so it receives the packets sent to port `5683`.
 
 Follow the [monitor prerequisites](#monitor-prerequisites), then run `node ./bin/shelly-coiot.js` from the checkout or `shelly-coiot` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-coiot --help` to see all options.
 

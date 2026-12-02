@@ -27,7 +27,7 @@ import {
   type CoapMessage,
   CoapMonitor,
   COAP_MONITOR_DEFAULT_REQUEST_INTERVAL_MS,
-  COAP_MONITOR_REQUEST_PATH,
+  COAP_MONITOR_REQUEST_PATHS,
   COAP_MULTICAST_IPV4_ADDRESS,
   COAP_MULTICAST_PORT,
   COAP_OPTION_URI_PATH,
@@ -53,7 +53,7 @@ Stop it with Ctrl+C.
 Options:
   --interface <name>      Network interface name to join on (default: all interfaces)
   --filter <id>           Shelly device ID, MAC, or CoIoT ID; repeatable or comma-separated (default: all devices)
-  --request [seconds]     Send a multicast request to /${COAP_MONITOR_REQUEST_PATH.join('/')} every <seconds>, 0 sends once on ready (default: ${COAP_MONITOR_DEFAULT_REQUEST_INTERVAL_MS / 1000}s when omitted)
+  --request [seconds]     Send multicast requests to ${COAP_MONITOR_REQUEST_PATHS.map((path) => `/${path.join('/')}`).join(' and ')} every <seconds>, 0 sends once on ready (default: ${COAP_MONITOR_DEFAULT_REQUEST_INTERVAL_MS / 1000}s when omitted)
   --timeout <seconds>     Automatic shutdown after 0 to ${MAX_TIMEOUT_SECONDS} seconds (default: ${COIOT_MONITOR_DEFAULT_TIMEOUT_MS / 1000}s, 0 disables it)
   --no-timeout            Disable the automatic timeout
   -d, --debug             Log at debug level

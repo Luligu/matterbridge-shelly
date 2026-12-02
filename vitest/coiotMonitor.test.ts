@@ -209,7 +209,7 @@ describe('CoIoT command', () => {
     }
   });
 
-  test('should send periodic multicast requests to /cit/d on ready', () => {
+  test('should send periodic multicast requests to /cit/s and /cit/d on ready', () => {
     vi.useFakeTimers();
     vi.spyOn(Coap.prototype, 'start').mockImplementation(() => {});
     vi.spyOn(Coap.prototype, 'stop').mockImplementation(() => {});
@@ -222,10 +222,11 @@ describe('CoIoT command', () => {
       expect(COIOT_MONITOR_HELP).toContain('--request [seconds]');
       socket.joinedInterfaces = ['192.168.1.10'];
       socket.emit('ready', { address: '0.0.0.0', family: 'IPv4', port: COAP_MULTICAST_PORT });
-      expect(sendRequest).toHaveBeenCalledOnce();
-      expect(sendRequest.mock.calls[0][1].map(({ value }) => value.toString())).toEqual(['cit', 'd']);
-      vi.advanceTimersByTime(5000);
       expect(sendRequest).toHaveBeenCalledTimes(2);
+      expect(sendRequest.mock.calls[0][1].map(({ value }) => value.toString())).toEqual(['cit', 's']);
+      expect(sendRequest.mock.calls[1][1].map(({ value }) => value.toString())).toEqual(['cit', 'd']);
+      vi.advanceTimersByTime(5000);
+      expect(sendRequest).toHaveBeenCalledTimes(4);
     } finally {
       socket.emit('close');
     }
@@ -246,7 +247,7 @@ describe('CoIoT command', () => {
       socket.emit('ready', { address: '0.0.0.0', family: 'IPv4', port: COAP_MULTICAST_PORT });
       expect(warn).toHaveBeenCalledWith(expect.stringContaining('Listening for unicast packets'));
       vi.advanceTimersByTime(60000);
-      expect(sendRequest).toHaveBeenCalledOnce();
+      expect(sendRequest).toHaveBeenCalledTimes(2);
     } finally {
       socket.emit('close');
     }
