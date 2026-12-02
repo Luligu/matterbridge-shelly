@@ -37,12 +37,14 @@ const MAX_TIMEOUT_SECONDS = 2_147_483_647 / 1000;
 /** The help text of the `shelly-mdns` bin. */
 export const MDNS_MONITOR_HELP = `Usage: shelly-mdns [options]
 
-Queries the network for Shelly devices with mDNS (_http._tcp, _shelly._tcp) every 60 seconds and logs every device discovered with its generation, host and port.
+Listens for the mDNS messages of the Shelly devices and logs every device discovered with its generation, host and port.
+With --query it also queries the network (_http._tcp, _shelly._tcp) every 60 seconds.
 On shutdown it logs the list of the discovered devices. Stop it with Ctrl+C.
 
 Options:
   --interface <name>      Network interface name to join on (default: all interfaces)
   --ipv6                  Use IPv6 (ff02::fb) instead of IPv4 (224.0.0.251); requires --interface
+  --query                 Send the mDNS queries for the Shelly devices (default: only listen to the spontaneous mDNS messages)
   --filter <id>           Shelly device ID to log; repeatable or comma-separated, case-insensitive (default: all devices)
   --timeout <seconds>     Automatic shutdown after 0 to ${MAX_TIMEOUT_SECONDS} seconds (default: ${MDNS_MONITOR_DEFAULT_TIMEOUT_MS / 1000}s, 0 disables it)
   --no-timeout            Disable the automatic timeout
@@ -54,6 +56,7 @@ Options:
 Examples:
   shelly-mdns --interface eth0
   shelly-mdns --interface eth0 --ipv6
+  shelly-mdns --interface eth0 --query
   shelly-mdns --filter shelly1pmg4-A085E3BD0544 --no-timeout
 `;
 
@@ -82,6 +85,7 @@ export function runMdnsMonitor(argv: string[]): MdnsScanner | undefined {
     options: {
       'interface': { type: 'string' },
       'ipv6': { type: 'boolean' },
+      'query': { type: 'boolean' },
       'filter': { type: 'string', multiple: true },
       'timeout': { type: 'string' },
       'no-timeout': { type: 'boolean' },
@@ -120,6 +124,7 @@ export function runMdnsMonitor(argv: string[]): MdnsScanner | undefined {
 
   const logLevel = values.debug === true || values.verbose === true ? LogLevel.DEBUG : values.silent === true ? LogLevel.NOTICE : LogLevel.INFO;
   const scanner = new MdnsScanner(logLevel);
+  scanner.sendQueries = values.query === true;
 
   const filters = (values.filter ?? [])
     .flatMap((entry) => entry.split(','))
@@ -149,7 +154,7 @@ export function runMdnsMonitor(argv: string[]): MdnsScanner | undefined {
   process.once('SIGINT', shutdown);
   process.once('SIGTERM', shutdown);
 
-  // The monitor never saves the responses: --verbose only logs every mDNS message.
+  // The monitor never saves the responses: --verbose only logs the mDNS messages of the Shelly devices.
   scanner.start(0, 0, values.interface, values.ipv6 === true ? 'udp6' : 'udp4', values.verbose === true, false);
   return scanner;
 }

@@ -709,13 +709,24 @@ describe('Shellies MdnsScanner test', () => {
     expect(mdns.isScanning).toBeTruthy();
     const logMdnsMessageSpy = vi.spyOn((mdns as any).scanner, 'logMdnsMessage');
 
+    // Messages that do not involve a shelly are not logged
     const response = toMdnsMessage(txtVariants_ResponsePacket);
     (mdns as any).scanner.onResponse(generic_RemoteInfo, response);
-    expect(logMdnsMessageSpy).toHaveBeenCalledWith(response, mdns.log, expect.stringContaining(`Mdns response from ${ign} ${generic_RemoteInfo.address}`));
-
     const query = toMdnsMessage(generic_QueryPacket);
     (mdns as any).scanner.onQuery(generic_RemoteInfo, query);
-    expect(logMdnsMessageSpy).toHaveBeenCalledWith(query, mdns.log, expect.stringContaining(`Mdns query from ${idn} ${generic_RemoteInfo.address}`));
+    expect(logMdnsMessageSpy).not.toHaveBeenCalled();
+
+    // The shelly response and the shelly query are logged
+    const shellyResponse = toMdnsMessage({
+      ...txtVariants_ResponsePacket,
+      answers: [{ name: 'shelly1-AABBCC.local', type: 'TXT', ttl: 120, class: 'IN', flush: false, data: 'gen=2' }],
+    });
+    (mdns as any).scanner.onResponse(generic_RemoteInfo, shellyResponse);
+    expect(logMdnsMessageSpy).toHaveBeenCalledWith(shellyResponse, mdns.log, expect.stringContaining(`Mdns response from ${ign} ${generic_RemoteInfo.address}`));
+
+    const shellyQuery = toMdnsMessage({ ...generic_QueryPacket, questions: [{ name: '_shelly._tcp.local', type: 'PTR', class: 'IN' }] });
+    (mdns as any).scanner.onQuery(generic_RemoteInfo, shellyQuery);
+    expect(logMdnsMessageSpy).toHaveBeenCalledWith(shellyQuery, mdns.log, expect.stringContaining(`Mdns query from ${idn} ${generic_RemoteInfo.address}`));
 
     // Stop and restart without debug: nothing is logged
     mdns.stop();

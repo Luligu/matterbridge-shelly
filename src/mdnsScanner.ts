@@ -96,6 +96,9 @@ export class MdnsScanner extends EventEmitter<MdnsScannerEvents> {
   private _dataPath = 'temp';
   private saveResponses = false;
 
+  /** When false the scanner only listens and never sends the mDNS queries (default true). */
+  public sendQueries = true;
+
   constructor(logLevel: LogLevel = LogLevel.INFO) {
     super();
     this.log = new AnsiLogger({ logName: 'ShellyMdnsScanner', logTimestampFormat: TimestampFormat.TIME_MILLIS, logLevel });
@@ -133,6 +136,7 @@ export class MdnsScanner extends EventEmitter<MdnsScannerEvents> {
    * Sends an mDNS query for shelly devices.
    */
   sendQuery(): void {
+    if (!this.sendQueries) return;
     this.scanner?.sendQuery([
       { name: '_http._tcp.local', type: DnsRecordType.PTR, class: DnsClass.IN },
       { name: '_shelly._tcp.local', type: DnsRecordType.PTR, class: DnsClass.IN },
@@ -262,7 +266,8 @@ export class MdnsScanner extends EventEmitter<MdnsScannerEvents> {
     const answers = response.answers ?? [];
     const additionals = response.additionals ?? [];
     this.devices.set(rinfo.address, rinfo.address);
-    if (debug) socket.logMdnsMessage(response, this.log, `Mdns response from ${ign} ${rinfo.address} family ${rinfo.family} port ${rinfo.port} ${rs}${db}`);
+    const isShelly = [...answers, ...additionals].some((r) => r.name.toLowerCase().startsWith('shelly'));
+    if (debug && isShelly) socket.logMdnsMessage(response, this.log, `Mdns response from ${ign} ${rinfo.address} family ${rinfo.family} port ${rinfo.port} ${rs}${db}`);
     this.scanPortAndGen(answers, info);
     this.discoverRecords(answers, info, response);
     this.scanPortAndGen(additionals, info);
@@ -278,7 +283,8 @@ export class MdnsScanner extends EventEmitter<MdnsScannerEvents> {
    * @param {boolean} debug - Indicates whether debug mode is enabled.
    */
   onQuery(socket: ShellyMdnsSocket, rinfo: RemoteInfo, query: MdnsMessage, debug: boolean): void {
-    if (debug) socket.logMdnsMessage(query, this.log, `Mdns query from ${idn} ${rinfo.address} family ${rinfo.family} port ${rinfo.port} ${rs}${db}`);
+    if (debug && (query.questions ?? []).some((q) => q.name.toLowerCase().includes('shelly')))
+      socket.logMdnsMessage(query, this.log, `Mdns query from ${idn} ${rinfo.address} family ${rinfo.family} port ${rinfo.port} ${rs}${db}`);
     for (const q of query.questions ?? []) {
       this.emit('query', { type: socket.dnsTypeToString(q.type), name: q.name, class: socket.dnsQuestionClassToString(q.class) });
     }

@@ -63,6 +63,7 @@ describe('mDNS command', () => {
 
     expect(start).toHaveBeenCalledWith(0, 0, undefined, 'udp4', false, false);
     expect(scanner.log.logLevel).toBe(LogLevel.INFO);
+    expect(scanner.sendQueries).toBe(false);
 
     const info = vi.spyOn(scanner.log, 'info');
     scanner.emit('discovered', { id: 'shelly1-34945472A643', host: '192.168.1.10', port: 80, gen: 1 });
@@ -125,6 +126,7 @@ describe('mDNS command', () => {
     vi.advanceTimersByTime(1);
     expect(stop).toHaveBeenCalledOnce();
 
+    expect(runMdnsMonitor(['--query', '--timeout', '0'])?.sendQueries).toBe(true);
     const silentScanner = runMdnsMonitor(['--silent', '--no-timeout']);
     expect(silentScanner?.log.logLevel).toBe(LogLevel.NOTICE);
     process.listeners('SIGINT').at(-1)?.('SIGINT');
