@@ -57,8 +57,10 @@
     "www.ietf.org": true
   },
   "chat.defaultConfiguration": {
-    "mode": "interactive", // Use interactive mode for chat agents.
-    "approvals": "assisted" // Use assisted approvals for chat agents.
+    // Use interactive mode for chat agents.
+    "mode": "interactive",
+    // Use assisted permissions for chat agents.
+    "approvals": "assisted"
   },
   "chat.agent.sandbox.enabled": "on", // Run agent commands in the sandbox.
   "chat.agent.sandbox.network.allowLocalNetwork": true, // Allow sandboxed commands to access the local network.
