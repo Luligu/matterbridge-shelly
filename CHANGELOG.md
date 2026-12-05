@@ -51,6 +51,8 @@ If you like this project and find it useful, please consider giving it a star on
 - [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
 - [shelly]: Verified `Wall Display firmware 2.8.5`.
 - [test]: Refresh the device fixtures.
+- [agents]: Add `.agents/skills/chip-tool/SKILL.md`, `.claude/skills/chip-tool/SKILL.md` and `.github/skills/chip-tool/SKILL.md` v.1.0.0.
+- [agents]: Add `.agents/skills/chip-tool/scripts/preflight.mjs`.
 
 ### Changed
 
@@ -58,9 +60,12 @@ If you like this project and find it useful, please consider giving it a star on
 - [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
 - [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
 - [package]: Remove the `multicast-dns` and `@types/multicast-dns` dependencies.
-- [agents]: Update `AGENTS.md` to v.1.0.13.
+- [agents]: Update `AGENTS.md` to v.1.0.14.
 - [package]: Bump `oxfmt` to v.0.81.0.
 - [package]: Bump `oxlint` to v.1.96.0.
+- [agents]: Update `.agents/README.md` to v.1.0.7.
+- [vscode]: Update `.vscode/settings.json` to v.1.0.22.
+- [config]: Update `SHARED-AGENTS.md` to v.1.0.1.
 
 ### Fixed
 
