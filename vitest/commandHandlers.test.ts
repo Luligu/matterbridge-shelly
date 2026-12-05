@@ -28,6 +28,7 @@ import {
 } from 'matterbridge/test-utils/vitest';
 
 import { CoiotServer } from '../src/coiotServer.js';
+import type { ShellyCoverCommand, ShellySwitchCommand } from '../src/commandHandlers.js';
 import { shellyCoverCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from '../src/commandHandlers.js';
 import { MdnsScanner } from '../src/mdnsScanner.js';
 import { ShellyPlatform, type ShellyPlatformConfig } from '../src/module.js';
@@ -160,7 +161,7 @@ describe('ShellyPlatform', () => {
     const endpoint = new MatterbridgeEndpoint(onOffLight, { id: 'CommandHandlerSwitchTest' }).createDefaultIdentifyClusterServer();
 
     loggerLogSpy.mockClear();
-    shellySwitchCommandHandler(endpoint, component, 'InvalidCommand');
+    shellySwitchCommandHandler(endpoint, component, 'InvalidCommand' as unknown as ShellySwitchCommand);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}InvalidCommand()${db} to shelly device ${idn}${device.id}${rs}${db}`,
@@ -243,7 +244,7 @@ describe('ShellyPlatform', () => {
     const endpoint = new MatterbridgeEndpoint(onOffLight, { id: 'CommandHandlerCoverTest' }).createDefaultIdentifyClusterServer();
 
     loggerLogSpy.mockClear();
-    shellyCoverCommandHandler(endpoint, component, 'InvalidCommand');
+    shellyCoverCommandHandler(endpoint, component, 'InvalidCommand' as unknown as ShellyCoverCommand);
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Sent command'));
 
     device.destroy();

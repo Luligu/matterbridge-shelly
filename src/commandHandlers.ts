@@ -28,7 +28,12 @@ import { isValidArray, isValidNumber, isValidObject } from 'matterbridge/utils';
 
 import type { ShellyComponent, ShellyCoverComponent, ShellyLightComponent, ShellySwitchComponent } from './shellyComponent.js';
 
-// type PrimitiveValues = boolean | number | bigint | string | object | null | undefined;
+/** The commands accepted by the switch command handler. */
+export type ShellySwitchCommand = 'On' | 'Off' | 'Toggle';
+/** The commands accepted by the light command handler. */
+export type ShellyLightCommand = 'On' | 'Off' | 'Toggle' | 'Level' | 'ColorRGB' | 'ColorTemp';
+/** The commands accepted by the cover command handler. */
+export type ShellyCoverCommand = 'Stop' | 'Open' | 'Close' | 'GoToPosition' | 'GoToTiltPosition';
 
 /**
  * Handles the identify command for a Shelly device.
@@ -48,9 +53,9 @@ export function shellyIdentifyCommandHandler(endpoint: MatterbridgeEndpoint, com
  *
  * @param {MatterbridgeDevice} endpoint - The Matterbridge device endpoint.
  * @param {ShellySwitchComponent} switchComponent - The Shelly switch component.
- * @param {string} command - The command to execute (On, Off, Toggle).
+ * @param {ShellySwitchCommand} command - The command to execute (On, Off, Toggle).
  */
-export function shellySwitchCommandHandler(endpoint: MatterbridgeEndpoint, switchComponent: ShellySwitchComponent, command: string): void {
+export function shellySwitchCommandHandler(endpoint: MatterbridgeEndpoint, switchComponent: ShellySwitchComponent, command: ShellySwitchCommand): void {
   if (command === 'On') switchComponent.On();
   else if (command === 'Off') switchComponent.Off();
   else if (command === 'Toggle') switchComponent.Toggle();
@@ -64,7 +69,7 @@ export function shellySwitchCommandHandler(endpoint: MatterbridgeEndpoint, switc
  *
  * @param {MatterbridgeDevice} endpoint - The Matterbridge device endpoint.
  * @param {ShellyLightComponent} lightComponent - The Shelly light component.
- * @param {string} command - The command to execute.
+ * @param {ShellyLightCommand} command - The command to execute.
  * @param {number | null} [level] - The level for the command.
  * @param {{ r: number; g: number; b: number }} [color] - The color for the command.
  * @param {number} [color.r] - The red component of the color.
@@ -75,7 +80,7 @@ export function shellySwitchCommandHandler(endpoint: MatterbridgeEndpoint, switc
 export function shellyLightCommandHandler(
   endpoint: MatterbridgeEndpoint,
   lightComponent: ShellyLightComponent,
-  command: string,
+  command: ShellyLightCommand,
   level?: number | null,
   color?: { r: number; g: number; b: number },
   colorTemp?: number,
@@ -134,10 +139,10 @@ export function shellyLightCommandHandler(
  *
  * @param {MatterbridgeDevice} endpoint - The Matterbridge device endpoint.
  * @param {ShellyCoverComponent} coverComponent - The Shelly cover component.
- * @param {string} command - The command to execute.
+ * @param {ShellyCoverCommand} command - The command to execute.
  * @param {number} [pos] - The lift position (0-10000) for GoToPosition or the tilt position (0-10000) for GoToTiltPosition.
  */
-export function shellyCoverCommandHandler(endpoint: MatterbridgeEndpoint, coverComponent: ShellyCoverComponent, command: string, pos?: number): void {
+export function shellyCoverCommandHandler(endpoint: MatterbridgeEndpoint, coverComponent: ShellyCoverComponent, command: ShellyCoverCommand, pos?: number): void {
   // Matter uses 10000 = fully closed   0 = fully opened
   // Shelly uses 0 = fully closed   100 = fully opened
   if (command === 'Stop') {
