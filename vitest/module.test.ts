@@ -498,20 +498,22 @@ describe('ShellyPlatform', () => {
       return Promise.resolve(null);
     });
 
-    await switchEndpoint.executeCommandHandler('identify', { identifyTime: 0 }, 'identify', {} as any, switchEndpoint);
+    // The platform forwards the executed commands with subscribeCommand(), so the tests invoke the behavior commands
+    await switchEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}OnOffPlugInUnit${nf}`));
 
-    await switchEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, switchEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}On()${db} to shelly device ${idn}${shelly1.id}${rs}${db}`);
+    fetch.mockClear();
+    await switchEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shelly1.shelly, shelly1.log, shelly1.host, shelly1.port, 'relay/0', { turn: 'on' }));
 
-    await switchEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, switchEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}Off()${db} to shelly device ${idn}${shelly1.id}${rs}${db}`);
+    fetch.mockClear();
+    await switchEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shelly1.shelly, shelly1.log, shelly1.host, shelly1.port, 'relay/0', { turn: 'off' }));
 
-    await switchEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, switchEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shelly1.id}${rs}${db}`,
-    );
+    // Toggle delegates to off() or on(): the relay was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await switchEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shelly1.shelly, shelly1.log, shelly1.host, shelly1.port, 'relay/0', { turn: 'on' }));
 
     fetch.mockRestore();
 
@@ -881,20 +883,22 @@ describe('ShellyPlatform', () => {
       return Promise.resolve(null);
     });
 
-    // Test commands for light from Matter to Shelly
+    // Test commands for light from Matter to Shelly: the platform forwards the executed On and Off commands with subscribeCommand(),
+    // so the tests invoke the behavior commands and a Toggle is forwarded as the On() or Off() it delegates to
     loggerLogSpy.mockClear();
 
-    await rgbEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true });
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true }));
 
-    await rgbEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Off()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: false });
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: false }));
 
-    await rgbEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Toggle', { id: 0 });
+    // Toggle delegates to off() or on(): the light was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true }));
 
     await rgbEndpoint.executeCommandHandler(
       'moveToLevel',
@@ -935,17 +939,18 @@ describe('ShellyPlatform', () => {
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [255, 206, 166] });
 
-    await cctEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, cctEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true });
+    fetch.mockClear();
+    await cctEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true }));
 
-    await cctEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, cctEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}Off()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: false });
+    fetch.mockClear();
+    await cctEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: false }));
 
-    await cctEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, cctEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Toggle', { id: 0 });
+    // Toggle delegates to off() or on(): the light was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await cctEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true }));
 
     await cctEndpoint.executeCommandHandler(
       'moveToLevel',
@@ -1152,28 +1157,27 @@ describe('ShellyPlatform', () => {
       return Promise.resolve(null);
     });
 
-    // Test commands for light from Matter to Shelly
+    // Test commands for light from Matter to Shelly: the platform forwards the executed On and Off commands with subscribeCommand(),
+    // so the tests invoke the behavior commands and a Toggle is forwarded as the On() or Off() it delegates to
     loggerLogSpy.mockClear();
-    await rgbEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true }),
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true });
 
-    await rgbEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Off()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: false }),
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: false });
 
-    await rgbEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    // Toggle delegates to off() or on(): the light was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true }),
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Toggle', { id: 0 });
 
     await rgbEndpoint.executeCommandHandler(
       'moveToLevel',
@@ -1214,7 +1218,7 @@ describe('ShellyPlatform', () => {
     );
     expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [255, 206, 166] });
 
-    await rgbEndpoint.executeCommandHandler('identify', { identifyTime: 0 }, 'identify', {} as any, rgbEndpoint);
+    await rgbEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Identify command received for endpoint'));
 
     await rgbEndpoint.executeCommandHandler('moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false), 'levelControl', {} as any, rgbEndpoint);
@@ -1462,7 +1466,7 @@ describe('ShellyPlatform', () => {
 
     loggerLogSpy.mockClear();
 
-    await coverEndpoint.executeCommandHandler('identify', { identifyTime: 0 }, 'identify', {} as any, coverEndpoint);
+    await coverEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Identify command received for endpoint'));
 
     await coverEndpoint.executeCommandHandler('downOrClose', {}, 'windowCovering', {} as any, coverEndpoint);

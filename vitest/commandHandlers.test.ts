@@ -169,6 +169,50 @@ describe('ShellyPlatform', () => {
     device.destroy();
   });
 
+  it('should send a Toggle command to a switch component', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shelly1-34945472A643.json'));
+    expect(device).not.toBeUndefined();
+    if (!device) return;
+    const component = device.getComponent('relay:0');
+    expect(component).toBeDefined();
+    if (!component || !isSwitchComponent(component)) return;
+    const toggleSpy = vi.spyOn(component, 'Toggle').mockImplementation(() => {});
+
+    const endpoint = new MatterbridgeEndpoint(onOffLight, { id: 'CommandHandlerSwitchToggleTest' }).createDefaultIdentifyClusterServer();
+
+    loggerLogSpy.mockClear();
+    shellySwitchCommandHandler(endpoint, component, 'Toggle');
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+    expect(loggerLogSpy).toHaveBeenCalledWith(
+      LogLevel.INFO,
+      `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}Toggle()${db} to shelly device ${idn}${device.id}${rs}${db}`,
+    );
+
+    device.destroy();
+  });
+
+  it('should send a Toggle command to a light component', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellybulbduo-3494546BA551.json'));
+    expect(device).not.toBeUndefined();
+    if (!device) return;
+    const component = device.getComponent('light:0');
+    expect(component).toBeDefined();
+    if (!component || !isLightComponent(component)) return;
+    const toggleSpy = vi.spyOn(component, 'Toggle').mockImplementation(() => {});
+
+    const endpoint = new MatterbridgeEndpoint(onOffLight, { id: 'CommandHandlerLightToggleTest' }).createDefaultIdentifyClusterServer();
+
+    loggerLogSpy.mockClear();
+    shellyLightCommandHandler(endpoint, component, 'Toggle');
+    expect(toggleSpy).toHaveBeenCalledTimes(1);
+    expect(loggerLogSpy).toHaveBeenCalledWith(
+      LogLevel.INFO,
+      `${db}Sent command ${hk}Light${db}:${hk}light:0${db}:${hk}Toggle()${db} to shelly device ${idn}${device.id}${rs}${db}`,
+    );
+
+    device.destroy();
+  });
+
   it('should apply the SHBDUO-1 color temperature range for a gen 1 light component', async () => {
     const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellybulbduo-3494546BA551.json'));
     expect(device).not.toBeUndefined();

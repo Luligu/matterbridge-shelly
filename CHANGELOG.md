@@ -66,6 +66,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [agents]: Update `.agents/README.md` to v.1.0.7.
 - [vscode]: Update `.vscode/settings.json` to v.1.0.22.
 - [config]: Update `SHARED-AGENTS.md` to v.1.0.1.
+- [switch] [light] [cover] [thermostat]: Forward the executed `identify`, `on` and `off` commands with `subscribeCommand()` instead of `addCommandHandler()`: a Toggle is forwarded as the `On()` or `Off()` it delegates to.
 
 ### Fixed
 

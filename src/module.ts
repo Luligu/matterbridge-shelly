@@ -68,6 +68,7 @@ import {
   ColorControl,
   ElectricalEnergyMeasurement,
   ElectricalPowerMeasurement,
+  Identify,
   IlluminanceMeasurement,
   LevelControl,
   ModeSelect,
@@ -867,19 +868,18 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           // Add the electrical measurementa cluster on the same endpoint
           this.addElectricalMeasurements(mbDevice, child, device, component);
 
-          // Add command handlers from Matter
-          child.addCommandHandler('identify', ({ request }) => {
+          // Subscribe to the executed commands: Toggle is covered by the 'on' and 'off' subscriptions, matter.js implements toggle() by delegating to on() or off()
+          child.subscribeCommand(Identify, 'identify', ({ request }) => {
             shellyIdentifyCommandHandler(child, component, request);
           });
-          child.addCommandHandler('on', () => {
+          child.subscribeCommand(OnOff, 'on', () => {
             shellyLightCommandHandler(child, component, 'On');
           });
-          child.addCommandHandler('off', () => {
+          child.subscribeCommand(OnOff, 'off', () => {
             shellyLightCommandHandler(child, component, 'Off');
           });
-          child.addCommandHandler('toggle', () => {
-            shellyLightCommandHandler(child, component, 'Toggle');
-          });
+
+          // Add command handlers from Matter
           child.addCommandHandler('moveToLevel', ({ request }) => {
             shellyLightCommandHandler(child, component, 'Level', request.level);
           });
@@ -953,18 +953,15 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           // Add the electrical measurementa cluster on the same endpoint
           this.addElectricalMeasurements(mbDevice, child, device, component);
 
-          // Add command handlers
-          child.addCommandHandler('identify', ({ request }) => {
+          // Subscribe to the executed commands: Toggle is covered by the 'on' and 'off' subscriptions, matter.js implements toggle() by delegating to on() or off()
+          child.subscribeCommand(Identify, 'identify', ({ request }) => {
             shellyIdentifyCommandHandler(child, component, request);
           });
-          child.addCommandHandler('on', () => {
+          child.subscribeCommand(OnOff, 'on', () => {
             shellySwitchCommandHandler(child, component, 'On');
           });
-          child.addCommandHandler('off', () => {
+          child.subscribeCommand(OnOff, 'off', () => {
             shellySwitchCommandHandler(child, component, 'Off');
-          });
-          child.addCommandHandler('toggle', () => {
-            shellySwitchCommandHandler(child, component, 'Toggle');
           });
 
           // Add event handler
@@ -992,10 +989,12 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           // Add the electrical measurementa cluster on the same endpoint
           this.addElectricalMeasurements(mbDevice, child, device, component);
 
-          // Add command handlers
-          child.addCommandHandler('identify', ({ request }) => {
+          // Subscribe to the executed commands
+          child.subscribeCommand(Identify, 'identify', ({ request }) => {
             shellyIdentifyCommandHandler(child, component, request);
           });
+
+          // Add command handlers
           child.addCommandHandler('upOrOpen', ({ attributes }) => {
             // child.setAttribute(WindowCovering.id, 'targetPositionLiftPercent100ths', 0, child.log);
             attributes.currentPositionLiftPercent100ths = 0;
@@ -1279,8 +1278,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               },
               mbDevice.log,
             );
-            // Add command handlers
-            child.addCommandHandler('identify', ({ request }) => {
+            // Subscribe to the executed commands
+            child.subscribeCommand(Identify, 'identify', ({ request }) => {
               shellyIdentifyCommandHandler(child, component, request);
             });
             // Add event handler
@@ -1372,8 +1371,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               },
               mbDevice.log,
             );
-            // Add command handlers
-            child.addCommandHandler('identify', ({ request }) => {
+            // Subscribe to the executed commands
+            child.subscribeCommand(Identify, 'identify', ({ request }) => {
               shellyIdentifyCommandHandler(child, component, request);
             });
             // Add event handler
