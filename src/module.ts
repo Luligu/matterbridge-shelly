@@ -957,6 +957,10 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           }
 
           // Add command handlers from ColorControl Matter cluster
+          child.addCommandHandler('moveToColor', ({ request }) => {
+            const rgb = xyColorToRgbColor(request.colorX / 65536, request.colorY / 65536);
+            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+          });
           child.addCommandHandler('moveToHue', ({ request }) => {
             const saturation = child.getAttribute(ColorControl.id, 'currentSaturation', child.log);
             const rgb = hslColorToRgbColor((request.hue / 254) * 360, (saturation / 254) * 100, 50);
@@ -977,10 +981,6 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           });
           child.addCommandHandler('moveToHueAndSaturation', ({ request }) => {
             const rgb = hslColorToRgbColor((request.hue / 254) * 360, (request.saturation / 254) * 100, 50);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-          });
-          child.addCommandHandler('moveToColor', ({ request }) => {
-            const rgb = xyColorToRgbColor(request.colorX / 65536, request.colorY / 65536);
             shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
           });
 
