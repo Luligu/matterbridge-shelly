@@ -40,15 +40,7 @@ import {
   TemperatureMeasurement,
 } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
-import {
-  getMoveRequest,
-  getMoveToColorRequest,
-  getMoveToHueRequest,
-  getMoveToLevelRequest,
-  getMoveToSaturationRequest,
-  getStepRequest,
-  getStopRequest,
-} from 'matterbridge/test-utils/matter';
+import { getMoveRequest, getMoveToHueRequest, getMoveToLevelRequest, getMoveToSaturationRequest, getStepRequest, getStopRequest } from 'matterbridge/test-utils/matter';
 import {
   addMatterbridge,
   createServerNode,
@@ -887,11 +879,11 @@ describe('ShellyPlatform', () => {
     expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(100);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'rgb:0': { state: true, brightness: 50, rgb: [100, 200, 255] } });
     // oxfmt-ignore
-    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 142 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 254, true, 5000, 10);
+    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 142 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 154, true, 5000, 10);
     expect(rgbEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
     expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(127);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(142);
-    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(254);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(154);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
     expect(rgbEndpoint.getAttribute('colorControl', 'enhancedColorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
 
@@ -924,23 +916,23 @@ describe('ShellyPlatform', () => {
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, brightness: 20 });
 
     // moveToHue runs first with no pending color timeout, then moveToSaturation clears the previous one (the shellyplusrgbwpm test runs them in the opposite order)
-    await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [209, 255, 0] }));
-    await rgbEndpoint.executeCommandHandler('moveToSaturation', getMoveToSaturationRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
-    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [103, 135, 153] }));
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHue', getMoveToHueRequest(50, 0, false));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [227, 255, 100] }));
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToSaturation', getMoveToSaturationRequest(50, 0, false));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] }));
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToHueAndSaturation',
-      { hue: 50, saturation: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', {
+      hue: 50,
+      saturation: 50,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}144${hk}, ${YELLOW}153${hk}, ${YELLOW}103${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}246${hk}, ${YELLOW}255${hk}, ${YELLOW}205${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [144, 153, 103] });
+    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] });
 
     await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
       colorTemperatureMireds: 250,
@@ -1076,17 +1068,22 @@ describe('ShellyPlatform', () => {
       expect(fetch).toHaveBeenCalledExactlyOnceWith(...ctArgs, { id: 0, ct });
     }
 
-    // stopMoveStep is forwarded only in color temperature mode: after a hue and saturation command it sends nothing
+    // stopMoveStep in hue and saturation mode sends the current CurrentHue and CurrentSaturation again
     await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', { hue: 50, saturation: 50, transitionTime: 0, ...ctOptions });
     expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
     fetch.mockClear();
     await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', ctOptions);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] });
 
     fetch.mockRestore();
 
+    // White has no hue: onConfigure() sets the saturation to 0 and keeps the stored hue
+    shellyPro.getComponent('rgb:0')?.setValue('rgb', [255, 255, 255]);
+    await rgbEndpoint.setAttribute(ColorControl, 'currentHue', 100);
     await shellyPlatform.onConfigure();
     expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(100);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentSaturation')).toBe(0);
 
     cleanup();
     shellyPro.destroy();
@@ -1211,14 +1208,22 @@ describe('ShellyPlatform', () => {
     expect(rgbEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
     shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, state: true, brightness: 60, rgb: [255, 111, 128] } });
     // oxfmt-ignore
-    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 152 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 249 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 254, true, 5000, 10);
+    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 152 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 249 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 143, true, 5000, 10);
     expect(rgbEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
     expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(152);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
-    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(254);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(143);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
     expect(rgbEndpoint.getAttribute('colorControl', 'enhancedColorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+
+    // White has no hue: the saturation goes to 0 and the hue stays 249, then the previous color sets them again
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, rgb: [255, 255, 255] } });
+    await waiter('Rgb white', () => rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 0, true, 5000, 10);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, rgb: [255, 111, 128] } });
+    await waiter('Rgb color', () => rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 143, true, 5000, 10);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
 
     shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, {
       'rgb:0': { id: 0, aenergy: { total: 55.774, by_minute: [Array], minute_ts: 1745084640 }, apower: 12.85, current: 0.15, voltage: 12.8 },
@@ -1263,18 +1268,18 @@ describe('ShellyPlatform', () => {
     );
     expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, brightness: 20 });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToHueAndSaturation',
-      { hue: 50, saturation: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', {
+      hue: 50,
+      saturation: 50,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}144${hk}, ${YELLOW}153${hk}, ${YELLOW}103${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}246${hk}, ${YELLOW}255${hk}, ${YELLOW}205${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [144, 153, 103] });
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] });
 
     await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
       colorTemperatureMireds: 250,
@@ -1380,31 +1385,137 @@ describe('ShellyPlatform', () => {
     }
     await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
 
-    // moveToSaturation runs first with no pending color timeout, then moveToHue clears the previous one
-    await rgbEndpoint.executeCommandHandler('moveToSaturation', getMoveToSaturationRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    // From hue 30: moveToSaturation runs first with no pending color timeout, then moveToHue clears the previous one
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToSaturation', getMoveToSaturationRequest(100, 0, false));
     // oxfmt-ignore
-    await waiter('moveToSaturation sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}153${hk}, ${YELLOW}103${hk}, ${YELLOW}109${hk})`)), true, 5000, 10);
+    await waiter('moveToSaturation sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}255${hk}, ${YELLOW}226${hk}, ${YELLOW}155${hk})`)), true, 5000, 10);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}153${hk}, ${YELLOW}103${hk}, ${YELLOW}109${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}226${hk}, ${YELLOW}155${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [153, 103, 109] });
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [255, 226, 155] });
 
-    await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHue', getMoveToHueRequest(40, 0, false));
     // oxfmt-ignore
-    await waiter('moveToHue sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})`)), true, 5000, 10);
+    await waiter('moveToHue sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}255${hk}, ${YELLOW}249${hk}, ${YELLOW}155${hk})`)), true, 5000, 10);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}249${hk}, ${YELLOW}155${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [209, 255, 0] });
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [255, 249, 155] });
 
-    await rgbEndpoint.executeCommandHandler('moveToColor', getMoveToColorRequest(16384, 16384, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    // stepHue, stepSaturation, moveSaturation and stopMoveStep in hue and saturation mode send the final CurrentHue and CurrentSaturation:
+    // Matterbridge applies the steps at once and moves CurrentSaturation to 254 (Up) or 0 (Down). MoveHue has no end point: it sends nothing and logs a warning.
+    const hsArgs = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
+    const hsOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    const hsCases = [
+      [
+        async (): Promise<void> =>
+          rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stepHue', { stepMode: ColorControl.StepMode.Up, stepSize: 10, transitionTime: 0, ...hsOptions }),
+        50,
+        100,
+        [237, 255, 155],
+      ],
+      [
+        async (): Promise<void> =>
+          rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stepSaturation', { stepMode: ColorControl.StepMode.Down, stepSize: 10, transitionTime: 0, ...hsOptions }),
+        50,
+        90,
+        [239, 255, 165],
+      ],
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', { moveMode: ColorControl.MoveMode.Up, rate: 5, ...hsOptions }),
+        50,
+        254,
+        [209, 255, 0],
+      ],
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', { moveMode: ColorControl.MoveMode.Down, rate: 5, ...hsOptions }),
+        50,
+        0,
+        [255, 255, 255],
+      ],
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', { moveMode: ColorControl.MoveMode.Stop, rate: 0, ...hsOptions }),
+        50,
+        0,
+        [255, 255, 255],
+      ],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', hsOptions), 50, 0, [255, 255, 255]],
+    ] as const;
+    for (const [invoke, hue, saturation, rgb] of hsCases) {
+      fetch.mockClear();
+      await invoke();
+      expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(hue);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentSaturation')).toBe(saturation);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(...hsArgs, { id: 0, rgb });
+    }
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveHue', { moveMode: ColorControl.MoveMode.Up, rate: 5, ...hsOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(50);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('Command moveHue is not supported'));
+    loggerLogSpy.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveHue', { moveMode: ColorControl.MoveMode.Stop, rate: 0, ...hsOptions });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('Command moveHue is not supported'));
+
+    // moveToColor, stepColor, moveColor and stopMoveStep in xy mode send the final CurrentX and CurrentY: Matterbridge does not manage the transitions
+    const xyArgs = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
+    const xyOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColor', { colorX: 16384, colorY: 16384, transitionTime: 0, ...xyOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentXAndCurrentY);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}171${hk}, ${YELLOW}191${hk}, ${YELLOW}255${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [171, 191, 255] });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [171, 191, 255] });
+    // Matterbridge moves each axis of moveColor to its own limit: from 20480/20480 with rates 100/-50 the end point is 65279/0 (CurrentY 0 is converted as 1)
+    const xyCases = [
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stepColor', { stepX: 4096, stepY: 4096, transitionTime: 0, ...xyOptions }),
+        20480,
+        20480,
+        [240, 239, 255],
+      ],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 100, rateY: -50, ...xyOptions }), 65279, 0, [255, 0, 51]],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', xyOptions), 65279, 0, [255, 0, 51]],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 0, rateY: 0, ...xyOptions }), 65279, 0, [255, 0, 51]],
+    ] as const;
+    for (const [invoke, x, y, rgb] of xyCases) {
+      fetch.mockClear();
+      await invoke();
+      expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentXAndCurrentY);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentX')).toBe(x);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentY')).toBe(y);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb });
+    }
+    expect(rgbEndpoint.getAttribute(ColorControl, 'enhancedColorMode')).toBe(ColorControl.EnhancedColorMode.CurrentXAndCurrentY);
+
+    // The Shelly color update sets ColorMode and EnhancedColorMode to hue and saturation and leaves CurrentX and CurrentY stale
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, rgb: [0, 255, 0] } });
+    // EnhancedColorMode is written last
+    await vi.waitFor(() => expect(rgbEndpoint.getAttribute(ColorControl, 'enhancedColorMode')).toBe(ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation));
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(85);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentSaturation')).toBe(254);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentX')).toBe(65279);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentY')).toBe(0);
+    // moveColor with both rates at zero leaves ColorMode unchanged and sends the hue and saturation color, not the stale CurrentX and CurrentY
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 0, rateY: 0, ...xyOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [0, 255, 2] });
+
+    // A color sent at once cancels the pending debounced moveToHue, which would otherwise overwrite it 500 ms later
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHue', getMoveToHueRequest(100, 0, false));
+    expect(shellyPlusRgbwPm.colorCommandTimeout).toBeDefined();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', { hue: 0, saturation: 254, transitionTime: 0, ...hsOptions });
+    expect(shellyPlusRgbwPm.colorCommandTimeout).toBeUndefined();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...hsArgs, { id: 0, rgb: [255, 0, 0] });
 
     fetch.mockRestore();
 

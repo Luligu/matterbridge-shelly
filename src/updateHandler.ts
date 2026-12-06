@@ -42,9 +42,9 @@ import {
   Thermostat,
   WindowCovering,
 } from 'matterbridge/matter/clusters';
-import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, kelvinToMired, rgbColorToHslColor } from 'matterbridge/utils';
+import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, kelvinToMired } from 'matterbridge/utils';
 
-import { matterToShelly, shellyToMatter } from './helpers.js';
+import { matterToShelly, rgbToMatterHueSaturation, shellyToMatter } from './helpers.js';
 import type { ShellyPlatform } from './module.js';
 import { isLightComponent, isSwitchComponent } from './shellyComponent.js';
 import type { ShellyDevice } from './shellyDevice.js';
@@ -131,17 +131,17 @@ export function shellyUpdateHandler(
     const green = property === 'green' ? value : (shellyComponent.getValue('green') as number);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const blue = property === 'blue' ? value : (shellyComponent.getValue('blue') as number);
-    const hsl = rgbColorToHslColor({ r: red, g: green, b: blue });
-    matterbridgeDevice.log.debug(`ColorRgbToHsl: R:${red} G:${green} B:${blue} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
+    const { hue, saturation } = rgbToMatterHueSaturation({ r: red, g: green, b: blue });
+    matterbridgeDevice.log.debug(`ColorRgbToHsv: R:${red} G:${green} B:${blue} => Hue:${hue} Saturation:${saturation}`);
     if (shellyDevice.colorUpdateTimeout) clearTimeout(shellyDevice.colorUpdateTimeout);
     shellyDevice.colorUpdateTimeout = setTimeout(() => {
-      const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-      const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-      /* v8 ignore next cause hue is always clamped to 0-254 above, so it is always a valid number */
-      if (isValidNumber(hue, 0, 254)) void endpoint?.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
-      /* v8 ignore next cause saturation is always clamped to 0-254 above, so it is always a valid number */
+      // White and gray have no hue: with saturation 0 the current hue is kept, so a following saturation command starts from the hue the controller set
+      if (saturation > 0) void endpoint?.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+      /* v8 ignore next cause saturation is always clamped to 0-254 by rgbToMatterHueSaturation(), so it is always a valid number */
       if (isValidNumber(saturation, 0, 254)) void endpoint?.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
+      // Matter 1.6.1 Application Cluster § 3.2.7.13: a new ColorMode value is copied to EnhancedColorMode
       void endpoint?.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+      void endpoint?.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
     }, shellyDevice.colorUpdateTimeoutMs).unref();
   }
   // Report native color temperature from Gen 1 (temp) and Gen 2+ (ct).
@@ -158,15 +158,15 @@ export function shellyUpdateHandler(
     isValidNumber(value[1], 0, 255) &&
     isValidNumber(value[2], 0, 255)
   ) {
-    const hsl = rgbColorToHslColor({ r: value[0], g: value[1], b: value[2] });
-    matterbridgeDevice.log.debug(`ColorRgbToHsl: R:${value[0]} G:${value[1]} B:${value[2]} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
-    const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-    const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-    /* v8 ignore next cause hue is always clamped to 0-254 above, so it is always a valid number */
-    if (isValidNumber(hue, 0, 254)) void endpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
-    /* v8 ignore next cause saturation is always clamped to 0-254 above, so it is always a valid number */
+    const { hue, saturation } = rgbToMatterHueSaturation({ r: value[0], g: value[1], b: value[2] });
+    matterbridgeDevice.log.debug(`ColorRgbToHsv: R:${value[0]} G:${value[1]} B:${value[2]} => Hue:${hue} Saturation:${saturation}`);
+    // White and gray have no hue: with saturation 0 the current hue is kept, so a following saturation command starts from the hue the controller set
+    if (saturation > 0) void endpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+    /* v8 ignore next cause saturation is always clamped to 0-254 by rgbToMatterHueSaturation(), so it is always a valid number */
     if (isValidNumber(saturation, 0, 254)) void endpoint.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
+    // Matter 1.6.1 Application Cluster § 3.2.7.13: a new ColorMode value is copied to EnhancedColorMode
     void endpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+    void endpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
   }
   // Update Input component with state
   if (shellyComponent.name === 'Input' && property === 'state' && isValidBoolean(value)) {

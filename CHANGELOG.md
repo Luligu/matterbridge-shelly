@@ -69,7 +69,9 @@ If you like this project and find it useful, please consider giving it a star on
 - [switch] [light] [cover] [thermostat]: Forward the executed `identify`, `on` and `off` commands with `subscribeCommand()` instead of `addCommandHandler()`: a Toggle is forwarded as the `On()` or `Off()` it delegates to.
 - [light]: Forward the executed `moveToLevel` and `moveToLevelWithOnOff` commands with `subscribeCommand()` instead of `addCommandHandler()`: the level clipped to MinLevel and MaxLevel is sent and a `moveToLevel` skipped while off (ExecuteIfOff = 0) is no longer forwarded.
 - [light]: Forward the `move`, `moveWithOnOff`, `step`, `stepWithOnOff`, `stop` and `stopWithOnOff` commands with the final level: the transitions are not managed, so the level is reached at once and a stop sends the current level again.
-- [light]: Forward the executed `moveToColorTemperature` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColorTemperature`, `stepColorTemperature` and `stopMoveStep`. With managed transitions disabled, moves and steps send the final color temperature immediately, and `stopMoveStep` resends the current temperature in color temperature mode only.
+- [light]: Forward the executed `moveToColorTemperature` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColorTemperature`, `stepColorTemperature` and `stopMoveStep`. With managed transitions disabled, moves and steps send the final color temperature immediately, and `stopMoveStep` resends the current temperature in color temperature mode.
+- [light]: Forward the executed `moveToHue`, `moveToSaturation` and `moveToHueAndSaturation` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveSaturation`, `stepHue`, `stepSaturation` and `stopMoveStep` in hue and saturation mode. Steps send the final CurrentHue and CurrentSaturation immediately, `moveSaturation` sends the 254 or 0 Matterbridge sets, `moveHue` sends nothing and logs a warning (no end point), and `stopMoveStep` resends the current color.
+- [light]: Forward the executed `moveToColor` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColor`, `stepColor` and `stopMoveStep` in xy mode. With managed transitions disabled, steps send the final CurrentX and CurrentY immediately as RGB, `moveColor` sends the end point Matterbridge sets, each axis with a nonzero rate at its CurrentX/CurrentY limit (both rates zero resend the current color of the active color mode), and `stopMoveStep` resends the current color. The Shelly color update keeps the hue and saturation mode (most controllers, i.e. Apple Home, do not support xy), so `stepColor` and `moveColor` start from the xy converted from hue and saturation.
 
 ### Fixed
 
@@ -77,6 +79,12 @@ If you like this project and find it useful, please consider giving it a star on
 - [light]: `moveToLevelWithOnOff`, `moveWithOnOff` and `stepWithOnOff` send `On()` with the level above MinLevel and `Off()` at MinLevel: a Shelly does not change its on/off state with the brightness alone.
 - [light]: Keep the exact Matter level when the Shelly brightness update is the echo of a `Level()` command (i.e. level 1 no longer comes back as 3), with the `matterToShelly()` and `shellyToMatter()` helpers.
 - [light]: Use reciprocal Kelvin and mired conversion for native color temperature commands and reports, and advertise each light's supported range.
+- [light]: Convert CurrentY 0 as 1 when sending an xy color: the xy to RGB conversion divides by y and sent an invalid blue channel.
+- [light]: Use HSV instead of HSL between the Matter hue and saturation and the Shelly RGB, with the `hsvColorToRgbColor()` and `rgbColorToHsvColor()` helpers: a pale color is no longer reported fully saturated, and a lower saturation no longer dims the light (saturation 0 is white, not gray).
+- [light]: Keep the current hue when the Shelly reports a color with saturation 0 (white or gray has no hue): a following saturation command started from red.
+- [light]: `moveColor` with both rates zero sends the color of the active color mode: in hue and saturation mode it sent the stale CurrentX and CurrentY.
+- [light]: A color command sent at once cancels a pending debounced `moveToHue` or `moveToSaturation`, which overwrote it 500 ms later.
+- [light]: Set EnhancedColorMode with ColorMode when the Shelly reports a color (Matter 1.6.1 § 3.2.7.13).
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 

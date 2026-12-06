@@ -86,7 +86,6 @@ import { type Semtag, VendorId } from 'matterbridge/matter/types';
 import { type NodeStorage, NodeStorageManager } from 'matterbridge/storage';
 import {
   getErrorMessage,
-  hslColorToRgbColor,
   isValidArray,
   isValidBoolean,
   isValidIpv4Address,
@@ -96,13 +95,12 @@ import {
   kelvinToMired,
   kelvinToRGB,
   miredToKelvin,
-  rgbColorToHslColor,
   waiter,
   xyColorToRgbColor,
 } from 'matterbridge/utils';
 
 import { getFinalOnOff, shellyCoverCommandHandler, shellyIdentifyCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from './commandHandlers.js';
-import { getShellyColorTemperatureRange, shellyToMatter } from './helpers.js';
+import { getShellyColorTemperatureRange, matterHueSaturationToRgb, rgbToMatterHueSaturation, shellyToMatter } from './helpers.js';
 import type { DiscoveredDevice } from './mdnsScanner.js';
 // Shelly imports
 import { Shelly } from './shelly.js';
@@ -922,11 +920,17 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             });
           }
 
-          // Subscribe to the executed ColorControl color temperature Matter commands: moveToColorTemperature, moveColorTemperature, stepColorTemperature and stopMoveStep
+          // Subscribe to the executed ColorControl Matter commands: the color temperature, hue and saturation and xy commands, and stopMoveStep
           // A light without the ColorControl cluster would log a cluster not found error for each subscription
           if (child.hasClusterServer(ColorControl)) {
+            // A color sent now replaces the color of a pending debounced moveToHue or moveToSaturation, which would otherwise overwrite it when its timeout fires
+            const clearPendingColor = (): void => {
+              if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
+              device.colorCommandTimeout = undefined;
+            };
             // ColorTemperatureMireds is optional in the cluster typing (ColorTemperature feature): every color light created here has the feature
             const sendColorTemperature = (colorTemperatureMireds: number | undefined): void => {
+              clearPendingColor();
               // v8 ignore next - the ColorTemperature feature is always present on the color lights
               if (colorTemperatureMireds === undefined) return;
               if (component.hasProperty('temp') || component.hasProperty('ct')) {
@@ -949,40 +953,106 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeCommand(ColorControl, 'stepColorTemperature', (data) => {
               sendColorTemperature(data.attributes.colorTemperatureMireds);
             });
+            // Subscribe to the executed ColorControl hue and saturation Matter commands: moveToHue, moveToSaturation, moveToHueAndSaturation, moveHue, moveSaturation, stepHue and stepSaturation
+            // The color temperature lights have only the ColorTemperature feature: subscribing a missing command would log a command not found error
+            const hasHs = child.hasAttributeServer(ColorControl, 'currentHue');
+            // CurrentHue and CurrentSaturation are optional in the cluster typing (HueSaturation feature): they are always present when hasHs is true
+            const sendColorHs = (currentHue: number | undefined, currentSaturation: number | undefined): void => {
+              clearPendingColor();
+              // v8 ignore next - the HueSaturation feature is checked with hasHs
+              if (currentHue === undefined || currentSaturation === undefined) return;
+              const rgb = matterHueSaturationToRgb(currentHue, currentSaturation);
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+            };
+            // Some controllers (i.e. Apple Home) send moveToHue and moveToSaturation one after the other: the color is sent 500 ms after the last one,
+            // with CurrentHue and CurrentSaturation read when the last command runs (the previous command is already committed).
+            const sendColorHsDebounced = (command: string, currentHue: number | undefined, currentSaturation: number | undefined): void => {
+              mbDevice.log.debug(`Sending command ${command} => Hue:${currentHue} Saturation:${currentSaturation}`);
+              clearPendingColor();
+              device.colorCommandTimeout = setTimeout(() => {
+                sendColorHs(currentHue, currentSaturation);
+              }, 500);
+            };
+            if (hasHs) {
+              // Matter 1.6.1 Application Cluster § 3.2.8.4, § 3.2.8.7 and § 3.2.8.10: Matterbridge does not manage the transitions, so the final CurrentHue and CurrentSaturation are sent.
+              child.subscribeCommand(ColorControl, 'moveToHue', (data) => {
+                sendColorHsDebounced('moveToHue', data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              child.subscribeCommand(ColorControl, 'moveToSaturation', (data) => {
+                sendColorHsDebounced('moveToSaturation', data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              child.subscribeCommand(ColorControl, 'moveToHueAndSaturation', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.8: Matterbridge moves CurrentSaturation at once to 254 (Up) or 0 (Down), the limit the move reaches. MoveMode Stop sends the current color again.
+              child.subscribeCommand(ColorControl, 'moveSaturation', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.5: MoveHue wraps around with no end point, so Matterbridge leaves CurrentHue unchanged:
+              // nothing is sent to the Shelly and a move Up or Down only logs a warning. MoveMode Stop has nothing to stop.
+              child.subscribeCommand(ColorControl, 'moveHue', (data) => {
+                if (data.request.moveMode === ColorControl.MoveMode.Stop) return;
+                mbDevice.log.warn(`Command moveHue is not supported: the hue moves continuously with no end point, so the color of ${component.id} is not changed`);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.6 and § 3.2.8.9: a step applies StepSize at once: the final CurrentHue and CurrentSaturation are sent.
+              child.subscribeCommand(ColorControl, 'stepHue', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              child.subscribeCommand(ColorControl, 'stepSaturation', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+            }
+
+            // Subscribe to the executed ColorControl xy Matter commands: moveToColor, moveColor and stepColor
+            // The Shelly color update (rgb or red, green and blue) sets the hue and saturation mode again, since most controllers (i.e. Apple Home) do not support xy:
+            // a following stepColor or moveColor starts from CurrentX and CurrentY converted from the hue and saturation, so the result can drift from the expected xy value.
+            const hasXy = child.hasAttributeServer(ColorControl, 'currentX');
+            // CurrentX and CurrentY are optional in the cluster typing (Xy feature): they are always present when hasXy is true
+            const sendColorXy = (currentX: number | undefined, currentY: number | undefined): void => {
+              clearPendingColor();
+              // v8 ignore next - the Xy feature is checked with hasXy
+              if (currentX === undefined || currentY === undefined) return;
+              // TODO: remove Math.max(currentY, 1) as soon as Matterbridge 3.11.7 is required (its xyColorToRgbColor clamps y = 0).
+              // The xy to RGB conversion divides by y: CurrentY 0 (i.e. a move to the attribute limit) is converted as 1 to avoid an invalid blue channel
+              const rgb = xyColorToRgbColor(currentX / 65536, Math.max(currentY, 1) / 65536);
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+            };
+            // Sends the current color of the active color mode: the attributes of the other modes can be stale (i.e. CurrentX and CurrentY after a Shelly color update)
+            const sendActiveColor = (attributes: {
+              colorMode: ColorControl.ColorMode;
+              colorTemperatureMireds?: number;
+              currentHue?: number;
+              currentSaturation?: number;
+              currentX?: number;
+              currentY?: number;
+            }): void => {
+              if (attributes.colorMode === ColorControl.ColorMode.ColorTemperatureMireds) sendColorTemperature(attributes.colorTemperatureMireds);
+              else if (attributes.colorMode === ColorControl.ColorMode.CurrentXAndCurrentY) sendColorXy(attributes.currentX, attributes.currentY);
+              else sendColorHs(attributes.currentHue, attributes.currentSaturation);
+            };
+            if (hasXy) {
+              // Matter 1.6.1 Application Cluster § 3.2.8.11: the final CurrentX and CurrentY are sent.
+              child.subscribeCommand(ColorControl, 'moveToColor', (data) => {
+                sendColorXy(data.attributes.currentX, data.attributes.currentY);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.12.4: Matterbridge moves each axis with a nonzero rate at once to its limit, 65279 (positive) or 0 (negative),
+              // the end point the move reaches: the final CurrentX and CurrentY are sent. Both rates at zero only stop the movement and leave ColorMode unchanged:
+              // the current color of the active color mode is sent again.
+              child.subscribeCommand(ColorControl, 'moveColor', (data) => {
+                sendActiveColor(data.attributes);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.13: Matterbridge does not manage the transitions, so a step applies StepX and StepY at once: the final CurrentX and CurrentY are sent.
+              child.subscribeCommand(ColorControl, 'stepColor', (data) => {
+                sendColorXy(data.attributes.currentX, data.attributes.currentY);
+              });
+            }
+
             // Matter 1.6.1 Application Cluster § 3.2.8.20: stopMoveStep leaves the attributes at their value, which is already final because Matterbridge does not manage the transitions.
-            // Only in color temperature mode the current ColorTemperatureMireds is sent again: the hue, saturation and xy modes are not forwarded.
+            // The current color of the active color mode is sent again.
             child.subscribeCommand(ColorControl, 'stopMoveStep', (data) => {
-              if (data.attributes.colorMode === ColorControl.ColorMode.ColorTemperatureMireds) sendColorTemperature(data.attributes.colorTemperatureMireds);
+              sendActiveColor(data.attributes);
             });
           }
-
-          // Add command handlers from ColorControl Matter cluster
-          child.addCommandHandler('moveToColor', ({ request }) => {
-            const rgb = xyColorToRgbColor(request.colorX / 65536, request.colorY / 65536);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-          });
-          child.addCommandHandler('moveToHue', ({ request }) => {
-            const saturation = child.getAttribute(ColorControl.id, 'currentSaturation', child.log);
-            const rgb = hslColorToRgbColor((request.hue / 254) * 360, (saturation / 254) * 100, 50);
-            mbDevice.log.debug(`Sending command moveToHue => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
-            if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
-            device.colorCommandTimeout = setTimeout(() => {
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-            }, 500);
-          });
-          child.addCommandHandler('moveToSaturation', ({ request }) => {
-            const hue = child.getAttribute(ColorControl.id, 'currentHue', child.log);
-            const rgb = hslColorToRgbColor((hue / 254) * 360, (request.saturation / 254) * 100, 50);
-            mbDevice.log.debug(`Sending command moveToSaturation => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
-            if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
-            device.colorCommandTimeout = setTimeout(() => {
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-            }, 500);
-          });
-          child.addCommandHandler('moveToHueAndSaturation', ({ request }) => {
-            const rgb = hslColorToRgbColor((request.hue / 254) * 360, (request.saturation / 254) * 100, 50);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-          });
 
           // Add event handler from Shelly
           component.on('update', (component: string, property: string, value: ShellyDataType) => {
@@ -1819,26 +1889,26 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             const blue = lightComponent.getValue('blue') as number;
             if (isValidNumber(red, 0, 255) && isValidNumber(green, 0, 255) && isValidNumber(blue, 0, 255)) {
               this.log.info(`Configuring device ${dn}${mbDevice.deviceName}${nf} component ${hk}${label}${nf}:${zb}rgb ${YELLOW}${red},${green},${blue}${nf}`);
-              const hsl = rgbColorToHslColor({ r: red, g: green, b: blue });
-              this.log.debug(`ColorRgbToHsl: R:${red} G:${green} B:${blue} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
-              const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-              const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-              if (isValidNumber(hue, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+              const { hue, saturation } = rgbToMatterHueSaturation({ r: red, g: green, b: blue });
+              this.log.debug(`ColorRgbToHsv: R:${red} G:${green} B:${blue} => Hue:${hue} Saturation:${saturation}`);
+              // White and gray have no hue: with saturation 0 the stored hue is kept
+              if (saturation > 0) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
               if (isValidNumber(saturation, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
               await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+              await childEndpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
             }
           }
           if (lightComponent.hasProperty('rgb') && shellyDevice.profile !== 'white') {
             const rgb = lightComponent.getValue('rgb') as object;
             if (isValidArray(rgb, 3, 3) && isValidNumber(rgb[0], 0, 255) && isValidNumber(rgb[1], 0, 255) && isValidNumber(rgb[2], 0, 255)) {
               this.log.info(`Configuring device ${dn}${mbDevice.deviceName}${nf} component ${hk}${label}${nf}:${zb}rgb ${YELLOW}${rgb[0]},${rgb[1]},${rgb[2]}${nf}`);
-              const hsl = rgbColorToHslColor({ r: rgb[0], g: rgb[1], b: rgb[2] });
-              this.log.debug(`ColorRgbToHsl: R:${rgb[0]} G:${rgb[1]} B:${rgb[2]} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
-              const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-              const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-              if (isValidNumber(hue, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+              const { hue, saturation } = rgbToMatterHueSaturation({ r: rgb[0], g: rgb[1], b: rgb[2] });
+              this.log.debug(`ColorRgbToHsv: R:${rgb[0]} G:${rgb[1]} B:${rgb[2]} => Hue:${hue} Saturation:${saturation}`);
+              // White and gray have no hue: with saturation 0 the stored hue is kept
+              if (saturation > 0) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
               if (isValidNumber(saturation, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
               await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+              await childEndpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
             }
           }
         }

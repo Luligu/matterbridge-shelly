@@ -4,7 +4,15 @@
  * @author Luca Liguori
  */
 
-import { getShellyColorTemperatureRange, matterToShelly, shellyToMatter } from '../src/helpers.js';
+import {
+  getShellyColorTemperatureRange,
+  hsvColorToRgbColor,
+  matterHueSaturationToRgb,
+  matterToShelly,
+  rgbColorToHsvColor,
+  rgbToMatterHueSaturation,
+  shellyToMatter,
+} from '../src/helpers.js';
 import { ShellyComponent } from '../src/shellyComponent.js';
 import type { ShellyDevice } from '../src/shellyDevice.js';
 import type { ShellyData } from '../src/shellyTypes.js';
@@ -94,5 +102,72 @@ describe('helpers', () => {
     for (let level = 1; level <= 254; level++) {
       expect(matterToShelly(shellyToMatter(matterToShelly(level)))).toBe(matterToShelly(level));
     }
+  });
+
+  // TODO: remove the HSV tests with the local copies in src/helpers.ts as soon as Matterbridge 3.11.7 is required (keep the Matter hue and saturation tests).
+  describe('HSV', () => {
+    test('should convert HSV to RGB at full value when the value is omitted', () => {
+      expect(hsvColorToRgbColor(0, 0)).toEqual({ r: 255, g: 255, b: 255 });
+      expect(hsvColorToRgbColor(0, 50)).toEqual({ r: 255, g: 128, b: 128 });
+      expect(hsvColorToRgbColor(0, 100)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(hsvColorToRgbColor(360, 100)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(hsvColorToRgbColor(-120, 100)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(hsvColorToRgbColor(60, 100)).toEqual({ r: 255, g: 255, b: 0 });
+      expect(hsvColorToRgbColor(120, 100)).toEqual({ r: 0, g: 255, b: 0 });
+      expect(hsvColorToRgbColor(180, 100)).toEqual({ r: 0, g: 255, b: 255 });
+      expect(hsvColorToRgbColor(240, 100)).toEqual({ r: 0, g: 0, b: 255 });
+      expect(hsvColorToRgbColor(300, 100)).toEqual({ r: 255, g: 0, b: 255 });
+    });
+
+    test('should convert HSV to RGB and clamp the saturation and value when they are out of range', () => {
+      expect(hsvColorToRgbColor(0, 100, 50)).toEqual({ r: 128, g: 0, b: 0 });
+      expect(hsvColorToRgbColor(0, 150, 150)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(hsvColorToRgbColor(0, -10, -10)).toEqual({ r: 0, g: 0, b: 0 });
+    });
+
+    test('should convert HSV to black when the hue, saturation or value is not finite', () => {
+      expect(hsvColorToRgbColor(Number.NaN, 100)).toEqual({ r: 0, g: 0, b: 0 });
+      expect(hsvColorToRgbColor(0, Number.POSITIVE_INFINITY)).toEqual({ r: 0, g: 0, b: 0 });
+      expect(hsvColorToRgbColor(0, 100, Number.NaN)).toEqual({ r: 0, g: 0, b: 0 });
+    });
+
+    test('should round the exact halves up', () => {
+      expect(hsvColorToRgbColor(0, 90)).toEqual({ r: 255, g: 26, b: 26 });
+    });
+
+    test('should convert RGB to HSV when the color is gray, primary or pale', () => {
+      expect(rgbColorToHsvColor({ r: 0, g: 0, b: 0 })).toEqual({ h: 0, s: 0, v: 0 });
+      expect(rgbColorToHsvColor({ r: 255, g: 255, b: 255 })).toEqual({ h: 0, s: 0, v: 100 });
+      expect(rgbColorToHsvColor({ r: 255, g: 0, b: 0 })).toEqual({ h: 0, s: 100, v: 100 });
+      expect(rgbColorToHsvColor({ r: 0, g: 255, b: 0 })).toEqual({ h: 120, s: 100, v: 100 });
+      expect(rgbColorToHsvColor({ r: 0, g: 0, b: 255 })).toEqual({ h: 240, s: 100, v: 100 });
+      expect(rgbColorToHsvColor({ r: 255, g: 0, b: 255 })).toEqual({ h: 300, s: 100, v: 100 });
+      const pale = rgbColorToHsvColor({ r: 242, g: 246, b: 255 });
+      expect(pale.h).toBeCloseTo(221.54, 2);
+      expect(pale.s).toBeCloseTo(5.1, 2);
+      expect(pale.v).toBe(100);
+    });
+
+    test('should convert the Matter hue and saturation to RGB when they are on the 0-254 scale', () => {
+      expect(matterHueSaturationToRgb(0, 0)).toEqual({ r: 255, g: 255, b: 255 });
+      expect(matterHueSaturationToRgb(0, 127)).toEqual({ r: 255, g: 128, b: 128 });
+      expect(matterHueSaturationToRgb(0, 254)).toEqual({ r: 255, g: 0, b: 0 });
+      expect(matterHueSaturationToRgb(254, 254)).toEqual({ r: 255, g: 0, b: 0 });
+    });
+
+    test('should convert RGB to the Matter hue and saturation when the color is pale or pink', () => {
+      expect(rgbToMatterHueSaturation({ r: 242, g: 246, b: 255 })).toEqual({ hue: 156, saturation: 13 });
+      expect(rgbToMatterHueSaturation({ r: 255, g: 128, b: 128 })).toEqual({ hue: 0, saturation: 127 });
+      expect(rgbToMatterHueSaturation({ r: 255, g: 0, b: 0 })).toEqual({ hue: 0, saturation: 254 });
+      expect(rgbToMatterHueSaturation({ r: 255, g: 255, b: 255 })).toEqual({ hue: 0, saturation: 0 });
+    });
+
+    test('should keep the Matter saturation when it goes through RGB and back', () => {
+      for (let hue = 0; hue <= 254; hue++) {
+        for (let saturation = 0; saturation <= 254; saturation++) {
+          expect(rgbToMatterHueSaturation(matterHueSaturationToRgb(hue, saturation)).saturation).toBe(saturation);
+        }
+      }
+    });
   });
 });

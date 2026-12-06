@@ -581,9 +581,23 @@ describe('ShellyPlatform', () => {
         const originalProfile = device.profile;
         device.profile = 'color';
         try {
+          // White has no hue: onConfigure() sets the saturation to 0 and keeps the stored hue
+          const component = device.getComponent('light:0');
+          component?.setValue('red', 255);
+          component?.setValue('green', 255);
+          component?.setValue('blue', 255);
+          await light.setAttribute(ColorControl, 'currentHue', 100);
           await shellyPlatform.onConfigure();
           expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
           expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(333);
+          expect(light.getAttribute(ColorControl, 'currentHue')).toBe(100);
+          expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(0);
+          // A saturated color sets the hue again
+          component?.setValue('green', 0);
+          component?.setValue('blue', 0);
+          await shellyPlatform.onConfigure();
+          expect(light.getAttribute(ColorControl, 'currentHue')).toBe(0);
+          expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(254);
 
           // A temp update in the color profile is not reported, as in onConfigure()
           shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 4000);
@@ -614,6 +628,32 @@ describe('ShellyPlatform', () => {
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'green', 128);
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 128);
         await flushAsync(undefined, undefined, 50);
+      });
+
+      it('should keep the hue when a Gen 1 color update has saturation 0', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 color bulb fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        const component = device.getComponent('light:0');
+        if (!light || !component) throw new Error('Missing Gen 1 color bulb endpoint');
+        device.colorUpdateTimeoutMs = 10; // Set shorter color update timeout for testing
+        await light.setAttribute(ColorControl, 'currentHue', 100);
+        await light.setAttribute(ColorControl, 'currentSaturation', 100);
+        await light.setAttribute(ColorControl, 'colorMode', ColorControl.ColorMode.CurrentXAndCurrentY);
+        await light.setAttribute(ColorControl, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentXAndCurrentY);
+        // White and gray have no hue: the saturation goes to 0 and the hue stays 100
+        component.setValue('red', 255);
+        component.setValue('green', 255);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 255);
+        await vi.waitFor(() => expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(0));
+        expect(light.getAttribute(ColorControl, 'currentHue')).toBe(100);
+        // The color update sets ColorMode and EnhancedColorMode to hue and saturation
+        await vi.waitFor(() => expect(light.getAttribute(ColorControl, 'enhancedColorMode')).toBe(ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation));
+        expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+        // A saturated color sets the hue again
+        component.setValue('green', 0);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 0);
+        await vi.waitFor(() => expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(254));
+        expect(light.getAttribute(ColorControl, 'currentHue')).toBe(0);
       });
     }
 
