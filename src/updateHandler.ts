@@ -44,6 +44,7 @@ import {
 } from 'matterbridge/matter/clusters';
 import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, rgbColorToHslColor } from 'matterbridge/utils';
 
+import { matterToShelly, shellyToMatter } from './helpers.js';
 import type { ShellyPlatform } from './module.js';
 import { isLightComponent, isSwitchComponent } from './shellyComponent.js';
 import type { ShellyDevice } from './shellyDevice.js';
@@ -91,9 +92,12 @@ export function shellyUpdateHandler(
   if ((isLightComponent(shellyComponent) || isSwitchComponent(shellyComponent)) && property === 'state' && isValidBoolean(value)) {
     void endpoint.setAttribute(OnOff.id, 'onOff', value, shellyDevice.log);
   }
-  // Update brightness
+  // Update brightness: skip the echo of a Level() already sent, so the exact Matter level is kept (i.e. level 1 sent as 1% would come back as 3)
   if (isLightComponent(shellyComponent) && (property === 'gain' || property === 'brightness') && isValidNumber(value, 0, 100)) {
-    void endpoint.setAttribute(LevelControl.id, 'currentLevel', Math.max(Math.min(Math.round((value / 100) * 254), 254), 1), shellyDevice.log);
+    const currentLevel = endpoint.getAttribute(LevelControl, 'currentLevel');
+    if (typeof currentLevel !== 'number' || matterToShelly(currentLevel) !== value) {
+      void endpoint.setAttribute(LevelControl.id, 'currentLevel', shellyToMatter(value), shellyDevice.log);
+    }
   }
   // Update color gen 1
   if (isLightComponent(shellyComponent) && ['red', 'green', 'blue'].includes(property) && isValidNumber(value, 0, 255)) {

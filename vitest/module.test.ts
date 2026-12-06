@@ -29,6 +29,7 @@ import {
   Groups,
   Identify,
   IlluminanceMeasurement,
+  LevelControl,
   ModeSelect,
   OnOff,
   PowerSource,
@@ -39,7 +40,15 @@ import {
   TemperatureMeasurement,
 } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
-import { getMoveToColorRequest, getMoveToHueRequest, getMoveToLevelRequest, getMoveToSaturationRequest } from 'matterbridge/test-utils/matter';
+import {
+  getMoveRequest,
+  getMoveToColorRequest,
+  getMoveToHueRequest,
+  getMoveToLevelRequest,
+  getMoveToSaturationRequest,
+  getStepRequest,
+  getStopRequest,
+} from 'matterbridge/test-utils/matter';
 import {
   addMatterbridge,
   createServerNode,
@@ -900,13 +909,7 @@ describe('ShellyPlatform', () => {
     await rgbEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true }));
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToLevel',
-      { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'levelControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevel', { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Level(${YELLOW}20${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
@@ -952,13 +955,7 @@ describe('ShellyPlatform', () => {
     await cctEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true }));
 
-    await cctEndpoint.executeCommandHandler(
-      'moveToLevel',
-      { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'levelControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevel', { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}Level(${YELLOW}20${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
@@ -1179,13 +1176,7 @@ describe('ShellyPlatform', () => {
       expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true }),
     );
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToLevel',
-      { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'levelControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevel', { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Level(${YELLOW}20${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
@@ -1221,12 +1212,94 @@ describe('ShellyPlatform', () => {
     await rgbEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Identify command received for endpoint'));
 
-    await rgbEndpoint.executeCommandHandler('moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false), 'levelControl', {} as any, rgbEndpoint);
+    // moveToLevelWithOnOff sends Level() and On() above MinLevel, and Level() and Off() at MinLevel
+    const args = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Level(${YELLOW}50${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, brightness: 50 });
+    expect(loggerLogSpy).toHaveBeenCalledWith(
+      LogLevel.INFO,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness: 50 });
+    expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on: true });
+
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(1, 0, false));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness: 1 });
+    expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on: false });
+
+    // The Level below MinLevel is clipped to MinLevel: the final CurrentLevel is sent
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(0, 0, false));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness: 1 });
+    expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on: false });
+    expect(rgbEndpoint.getAttribute(LevelControl, 'currentLevel')).toBe(1);
+
+    // moveWithOnOff and stepWithOnOff send the final CurrentLevel with On() above MinLevel and Off() at MinLevel
+    const moveStepCases = [
+      [LevelControl.MoveMode.Up, undefined, 100, true],
+      [LevelControl.MoveMode.Down, undefined, 1, false],
+      [undefined, LevelControl.StepMode.Up, 50, true],
+      [undefined, LevelControl.StepMode.Down, 1, false],
+    ] as const;
+    for (const [moveMode, stepMode, brightness, on] of moveStepCases) {
+      fetch.mockClear();
+      if (moveMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveWithOnOff', getMoveRequest(moveMode, 10, false));
+      if (stepMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(stepMode, 127, 0, false));
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness });
+      expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on });
+    }
+
+    // move and step are not executed while off (ExecuteIfOff = 0): nothing is sent
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(LevelControl.MoveMode.Up, 10, false));
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(LevelControl.StepMode.Up, 127, 0, false));
+    expect(fetch).not.toHaveBeenCalled();
+
+    // Restore the on state for the color commands that follow
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
+
+    // move and step send only the final CurrentLevel while on: the OnOff state is unchanged, also at MinLevel
+    const plainMoveStepCases = [
+      [LevelControl.MoveMode.Up, undefined, 100],
+      [LevelControl.MoveMode.Down, undefined, 1],
+      [undefined, LevelControl.StepMode.Up, 50],
+      [undefined, LevelControl.StepMode.Down, 1],
+    ] as const;
+    for (const [moveMode, stepMode, brightness] of plainMoveStepCases) {
+      fetch.mockClear();
+      if (moveMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(moveMode, 10, false));
+      if (stepMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(stepMode, 127, 0, false));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith(...args, { id: 0, brightness });
+      expect(rgbEndpoint.getAttribute(OnOff, 'onOff')).toBe(true);
+    }
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
+
+    // stop and stopWithOnOff send only the current level again and leave the OnOff state unchanged: stop is skipped while off, stopWithOnOff is not
+    const stopCases = [
+      [true, 'stop', [{ id: 0, brightness: 50 }]],
+      [true, 'stopWithOnOff', [{ id: 0, brightness: 50 }]],
+      [false, 'stop', []],
+      [false, 'stopWithOnOff', [{ id: 0, brightness: 1 }]],
+    ] as const;
+    for (const [on, command, calls] of stopCases) {
+      await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(on ? 127 : 1, 0, false));
+      fetch.mockClear();
+      await rgbEndpoint.invokeBehaviorCommand(LevelControl, command, getStopRequest(false));
+      expect(fetch).toHaveBeenCalledTimes(calls.length);
+      calls.forEach((call, index) => expect(fetch).toHaveBeenNthCalledWith(index + 1, ...args, call));
+      expect(rgbEndpoint.getAttribute(OnOff, 'onOff')).toBe(on);
+    }
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
 
     await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
     // oxfmt-ignore

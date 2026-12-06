@@ -12,7 +12,7 @@
 // - NOT_RUNNING: the Matterbridge frontend is not reachable;
 // - RUNNING: the frontend is reachable but no server node is paired to this CHIP Tool controller;
 // - READY: ./temp holds CHIP Tool storage and a server node has a CHIP Tool fabric (vendor 0xFFF1).
-// Pairing codes are never printed. Uses only Node.js built-ins and the native WebSocket (Node.js 22+).
+// Each matter entry carries the full /api/matter response in `api`, pairing codes included. Uses only Node.js built-ins and the native WebSocket (Node.js 22+).
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -135,10 +135,10 @@ async function connect(base) {
 }
 
 /**
- * Summarize a server node without its pairing codes.
+ * Summarize a server node and attach the full /api/matter response, pairing codes included.
  *
  * @param {Record<string, any>} matter - The /api/matter response.
- * @returns {object} The summary.
+ * @returns {object} The summary with the response in `api`.
  */
 function summarizeMatter(matter) {
   const recent = matter.advertising === true && Date.now() - Number(matter.advertiseTime ?? 0) < 15 * 60 * 1000;
@@ -151,6 +151,7 @@ function summarizeMatter(matter) {
     windowOpen: Number(matter.windowStatus ?? 0) !== 0 || recent,
     chipToolFabric: fabrics.some((f) => Number(f.rootVendorId) === CHIP_TOOL_VENDOR_ID),
     fabrics,
+    api: matter,
   };
 }
 

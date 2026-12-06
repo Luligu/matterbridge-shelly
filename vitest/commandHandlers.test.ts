@@ -10,9 +10,13 @@ const MATTER_CREATE_ONLY = false;
 
 import path from 'node:path';
 
-import { MatterbridgeEndpoint, onOffLight, type PlatformMatterbridge } from 'matterbridge';
+import { dimmableLight, MatterbridgeEndpoint, onOffLight, type PlatformMatterbridge, type SubscribeCommandData } from 'matterbridge';
 import { CYAN, db, hk, idn, LogLevel, nf, rs } from 'matterbridge/logger';
+import type { ServerNode } from 'matterbridge/matter';
+import { LevelControl, OnOff } from 'matterbridge/matter/clusters';
+import { getMoveRequest, getMoveToLevelRequest, getOffWithEffectRequest, getOnWithTimedOffRequest, getStepRequest, getStopRequest } from 'matterbridge/test-utils/matter';
 import {
+  addDevice,
   addMatterbridge,
   createServerNode,
   createTestEnvironment,
@@ -29,7 +33,7 @@ import {
 
 import { CoiotServer } from '../src/coiotServer.js';
 import type { ShellyCoverCommand, ShellySwitchCommand } from '../src/commandHandlers.js';
-import { shellyCoverCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from '../src/commandHandlers.js';
+import { getFinalOnOff, shellyCoverCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from '../src/commandHandlers.js';
 import { MdnsScanner } from '../src/mdnsScanner.js';
 import { ShellyPlatform, type ShellyPlatformConfig } from '../src/module.js';
 import type { Shelly } from '../src/shelly.js';
@@ -79,6 +83,7 @@ describe('ShellyPlatform', () => {
   let matterbridge: PlatformMatterbridge;
   let shellyPlatform: ShellyPlatform;
   let shelly: Shelly;
+  let server: ServerNode;
 
   const address = 'c4:cb:76:b3:cd:1f';
 
@@ -118,7 +123,7 @@ describe('ShellyPlatform', () => {
     // Create Matterbridge environment
     await createTestEnvironment();
     await createServerNode(MATTER_PORT);
-    if (!MATTER_CREATE_ONLY) await startServerNode();
+    if (!MATTER_CREATE_ONLY) [server] = await startServerNode();
     matterbridge = getMatterbridge();
   });
 
@@ -227,7 +232,7 @@ describe('ShellyPlatform', () => {
     const endpoint = new MatterbridgeEndpoint(onOffLight, { id: 'CommandHandlerLightTest' }).createDefaultIdentifyClusterServer();
 
     loggerLogSpy.mockClear();
-    shellyLightCommandHandler(endpoint, component, 'ColorTemp', undefined, undefined, 300);
+    shellyLightCommandHandler(endpoint, component, 'ColorTemp', undefined, undefined, undefined, 300);
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`ColorTemp(for model ${device.model} range 2700-6500`));
 
     device.destroy();
@@ -266,6 +271,289 @@ describe('ShellyPlatform', () => {
     expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Sent command'));
 
     device.destroy();
+  });
+
+  describe('getFinalOnOff', () => {
+    type Cluster = 'OnOff' | 'LevelControl';
+
+    const onOffCommands = ['on', 'off', 'toggle', 'offWithEffect', 'onWithRecallGlobalScene', 'onWithTimedOff'];
+    const levelCommands = ['moveToLevel', 'moveToLevelWithOnOff', 'move', 'moveWithOnOff', 'step', 'stepWithOnOff', 'stop', 'stopWithOnOff'];
+    const captured: { cluster: string; command: string; finalOnOff: boolean | undefined }[] = [];
+    let light: MatterbridgeEndpoint;
+
+    const Up = LevelControl.MoveMode.Up;
+    const Down = LevelControl.MoveMode.Down;
+    const StepUp = LevelControl.StepMode.Up;
+    const StepDown = LevelControl.StepMode.Down;
+
+    it('should add a dimmable light and subscribe to all the OnOff and LevelControl commands', async () => {
+      light = new MatterbridgeEndpoint(dimmableLight, { id: 'GetFinalOnOffLight' }).addRequiredClusterServers();
+      expect(await addDevice(server, light)).toBe(true);
+      expect(light.getAttribute(LevelControl, 'minLevel')).toBe(1);
+      // The listener captures the value of getFinalOnOff() inside the invoke transaction, before it commits
+      for (const command of onOffCommands)
+        light.subscribeCommand('OnOff', command, (data) => captured.push({ cluster: data.cluster, command: data.command, finalOnOff: getFinalOnOff(data) }));
+      for (const command of levelCommands)
+        light.subscribeCommand('LevelControl', command, (data) => captured.push({ cluster: data.cluster, command: data.command, finalOnOff: getFinalOnOff(data) }));
+    });
+
+    // [initial onOff, initial currentLevel, cluster, command, expected final onOff, invoke]
+    const cases: [boolean, number, Cluster, string, boolean, () => Promise<void>][] = [
+      // OnOff commands: the pending OnOff attribute is already final
+      [false, 127, 'OnOff', 'on', true, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'on')],
+      [true, 127, 'OnOff', 'on', true, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'on')],
+      [true, 127, 'OnOff', 'off', false, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'off')],
+      [false, 127, 'OnOff', 'off', false, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'off')],
+      [false, 127, 'OnOff', 'toggle', true, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'toggle')],
+      [true, 127, 'OnOff', 'toggle', false, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'toggle')],
+      [
+        true,
+        127,
+        'OnOff',
+        'offWithEffect',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'offWithEffect', getOffWithEffectRequest(OnOff.EffectIdentifier.DelayedAllOff, 0)),
+      ],
+      [
+        false,
+        127,
+        'OnOff',
+        'onWithRecallGlobalScene',
+        true,
+        async (): Promise<void> => {
+          // Executed only with GlobalSceneControl FALSE, as left by an OffWithEffect
+          await light.setAttribute(OnOff, 'globalSceneControl', false);
+          await light.invokeBehaviorCommand(OnOff, 'onWithRecallGlobalScene');
+        },
+      ],
+      [false, 127, 'OnOff', 'onWithTimedOff', true, async (): Promise<void> => light.invokeBehaviorCommand(OnOff, 'onWithTimedOff', getOnWithTimedOffRequest(false, 0, 0))],
+      // LevelControl commands without On/Off: they never change the OnOff attribute, even at MinLevel
+      [true, 127, 'LevelControl', 'moveToLevel', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevel', getMoveToLevelRequest(1, 0, false))],
+      [true, 1, 'LevelControl', 'moveToLevel', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevel', getMoveToLevelRequest(254, 0, false))],
+      [false, 127, 'LevelControl', 'moveToLevel', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevel', getMoveToLevelRequest(1, 0, true))],
+      [false, 1, 'LevelControl', 'moveToLevel', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevel', getMoveToLevelRequest(200, 0, true))],
+      [true, 127, 'LevelControl', 'move', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(Down, 10, false))],
+      [false, 127, 'LevelControl', 'move', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(Up, 10, true))],
+      [true, 100, 'LevelControl', 'step', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(StepDown, 200, 0, false))],
+      [false, 100, 'LevelControl', 'step', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(StepUp, 10, 0, true))],
+      [true, 1, 'LevelControl', 'stop', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stop', getStopRequest(false))],
+      [false, 1, 'LevelControl', 'stop', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stop', getStopRequest(true))],
+      // MoveToLevelWithOnOff: on above MinLevel, off at MinLevel (a level below MinLevel is cropped to MinLevel)
+      [
+        false,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false)),
+      ],
+      [
+        false,
+        1,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(200, 0, false)),
+      ],
+      [
+        true,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(254, 0, false)),
+      ],
+      [
+        true,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(2, 0, false)),
+      ],
+      [
+        false,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(2, 0, false)),
+      ],
+      [
+        true,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(1, 0, false)),
+      ],
+      [
+        true,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(0, 0, false)),
+      ],
+      [
+        true,
+        1,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(1, 0, false)),
+      ],
+      [
+        false,
+        127,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(1, 0, false)),
+      ],
+      [
+        false,
+        1,
+        'LevelControl',
+        'moveToLevelWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(1, 0, false)),
+      ],
+      // MoveWithOnOff: up turns on, down reaches MinLevel and turns off
+      [false, 1, 'LevelControl', 'moveWithOnOff', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveWithOnOff', getMoveRequest(Up, 10, false))],
+      [true, 254, 'LevelControl', 'moveWithOnOff', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveWithOnOff', getMoveRequest(Up, 10, false))],
+      [true, 127, 'LevelControl', 'moveWithOnOff', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveWithOnOff', getMoveRequest(Down, 10, false))],
+      [false, 127, 'LevelControl', 'moveWithOnOff', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'moveWithOnOff', getMoveRequest(Down, 10, false))],
+      // StepWithOnOff: on above MinLevel, off when the step reaches MinLevel
+      [
+        false,
+        1,
+        'LevelControl',
+        'stepWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepUp, 10, 0, false)),
+      ],
+      [
+        true,
+        100,
+        'LevelControl',
+        'stepWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepDown, 10, 0, false)),
+      ],
+      [
+        true,
+        100,
+        'LevelControl',
+        'stepWithOnOff',
+        true,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepDown, 98, 0, false)),
+      ],
+      [
+        true,
+        100,
+        'LevelControl',
+        'stepWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepDown, 99, 0, false)),
+      ],
+      [
+        true,
+        100,
+        'LevelControl',
+        'stepWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepDown, 200, 0, false)),
+      ],
+      [
+        false,
+        100,
+        'LevelControl',
+        'stepWithOnOff',
+        false,
+        async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepDown, 200, 0, false)),
+      ],
+      // StopWithOnOff: never changes the OnOff attribute, even at MinLevel
+      [true, 1, 'LevelControl', 'stopWithOnOff', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stopWithOnOff', getStopRequest(false))],
+      [true, 127, 'LevelControl', 'stopWithOnOff', true, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stopWithOnOff', getStopRequest(false))],
+      [false, 1, 'LevelControl', 'stopWithOnOff', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stopWithOnOff', getStopRequest(false))],
+      [false, 127, 'LevelControl', 'stopWithOnOff', false, async (): Promise<void> => light.invokeBehaviorCommand(LevelControl, 'stopWithOnOff', getStopRequest(false))],
+    ];
+
+    it.each(cases)('should return the final OnOff from onOff %s level %i with %s.%s: %s', async (onOff, level, cluster, command, expected, invoke) => {
+      await light.setAttribute(OnOff, 'onOff', onOff);
+      await light.setAttribute(LevelControl, 'currentLevel', level);
+      expect(light.getAttribute(OnOff, 'onOff')).toBe(onOff);
+      expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(level);
+
+      captured.length = 0;
+      await invoke();
+      // The command was executed and emitted last: toggle, offWithEffect, onWithRecallGlobalScene and onWithTimedOff first emit the on or off they delegate to.
+      // onWithRecallGlobalScene first recalls the global scene stored by the offWithEffect case (light on), which emits one more on.
+      // Every value read inside the transaction is the OnOff attribute committed by the invoke.
+      const emits: Record<string, number> = { toggle: 2, offWithEffect: 2, onWithRecallGlobalScene: 3, onWithTimedOff: 2 };
+      expect(captured.length).toBe(emits[command] ?? 1);
+      expect(captured.at(-1)).toEqual({ cluster: cluster === 'OnOff' ? 'onOff' : 'levelControl', command, finalOnOff: expected });
+      expect(captured.every((entry) => entry.finalOnOff === expected)).toBe(true);
+      expect(light.getAttribute(OnOff, 'onOff')).toBe(expected);
+    });
+
+    it('should not be called for a stepWithOnOff with a null CurrentLevel', async () => {
+      await light.setAttribute(OnOff, 'onOff', false);
+      await light.setAttribute(LevelControl, 'currentLevel', null);
+
+      captured.length = 0;
+      // The step needs the CurrentLevel to add the StepSize: the command fails and is not emitted
+      await expect(light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepUp, 10, 0, false))).rejects.toThrow('The currentLevel value is null');
+      expect(captured).toEqual([]);
+      expect(light.getAttribute(OnOff, 'onOff')).toBe(false);
+      expect(light.getAttribute(LevelControl, 'currentLevel')).toBeNull();
+      await light.setAttribute(LevelControl, 'currentLevel', 127);
+    });
+
+    it('should not be called for an OnOff command discarded', async () => {
+      await light.setAttribute(OnOff, 'onOff', false);
+      await light.setAttribute(OnOff, 'globalSceneControl', true);
+
+      captured.length = 0;
+      // Matter 1.6.1 Application Cluster § 1.5.7.5.1: discarded with GlobalSceneControl TRUE
+      await light.invokeBehaviorCommand(OnOff, 'onWithRecallGlobalScene');
+      // Matter 1.6.1 Application Cluster § 1.5.7.6.4: discarded with AcceptOnlyWhenOn while off
+      await light.invokeBehaviorCommand(OnOff, 'onWithTimedOff', getOnWithTimedOffRequest(true, 0, 0));
+      expect(captured).toEqual([]);
+      expect(light.getAttribute(OnOff, 'onOff')).toBe(false);
+    });
+
+    it('should not be called for a LevelControl command skipped while off', async () => {
+      await light.setAttribute(OnOff, 'onOff', false);
+      await light.setAttribute(LevelControl, 'currentLevel', 127);
+
+      captured.length = 0;
+      await light.invokeBehaviorCommand(LevelControl, 'moveToLevel', getMoveToLevelRequest(200, 0, false));
+      await light.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(Up, 10, false));
+      await light.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(StepUp, 10, 0, false));
+      await light.invokeBehaviorCommand(LevelControl, 'stop', getStopRequest(false));
+      expect(captured).toEqual([]);
+      expect(light.getAttribute(OnOff, 'onOff')).toBe(false);
+      expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(127);
+    });
+
+    it('should default MinLevel to 1 when the MinLevel attribute is absent and keep the OnOff state with CurrentLevel null', async () => {
+      // A live light always has MinLevel (Matterbridge fills its default): the fallback is checked with listener attributes without it
+      await light.setAttribute(OnOff, 'onOff', true);
+      const data = (currentLevel: number | null): SubscribeCommandData<unknown, object> =>
+        ({ cluster: 'levelControl', command: 'moveToLevelWithOnOff', request: {}, attributes: { currentLevel }, context: {}, endpoint: light }) as unknown as SubscribeCommandData<
+          unknown,
+          object
+        >;
+      expect(getFinalOnOff(data(1))).toBe(false);
+      expect(getFinalOnOff(data(2))).toBe(true);
+      // CurrentLevel null is an undefined value: the OnOff state is unchanged
+      expect(getFinalOnOff(data(null))).toBe(true);
+      await light.setAttribute(OnOff, 'onOff', false);
+      expect(getFinalOnOff(data(null))).toBe(false);
+      expect(getFinalOnOff(data(2))).toBe(true);
+    });
   });
 
   it('should call onShutdown with reason', async () => {

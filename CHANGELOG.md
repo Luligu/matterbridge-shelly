@@ -67,10 +67,14 @@ If you like this project and find it useful, please consider giving it a star on
 - [vscode]: Update `.vscode/settings.json` to v.1.0.22.
 - [config]: Update `SHARED-AGENTS.md` to v.1.0.1.
 - [switch] [light] [cover] [thermostat]: Forward the executed `identify`, `on` and `off` commands with `subscribeCommand()` instead of `addCommandHandler()`: a Toggle is forwarded as the `On()` or `Off()` it delegates to.
+- [light]: Forward the executed `moveToLevel` and `moveToLevelWithOnOff` commands with `subscribeCommand()` instead of `addCommandHandler()`: the level clipped to MinLevel and MaxLevel is sent and a `moveToLevel` skipped while off (ExecuteIfOff = 0) is no longer forwarded.
+- [light]: Forward the `move`, `moveWithOnOff`, `step`, `stepWithOnOff`, `stop` and `stopWithOnOff` commands with the final level: the transitions are not managed, so the level is reached at once and a stop sends the current level again.
 
 ### Fixed
 
 - [cli]: Reject timeouts above the Node.js timer limit in `shelly-lnm` and `shelly-udp`.
+- [light]: `moveToLevelWithOnOff`, `moveWithOnOff` and `stepWithOnOff` send `On()` with the level above MinLevel and `Off()` at MinLevel: a Shelly does not change its on/off state with the brightness alone.
+- [light]: Keep the exact Matter level when the Shelly brightness update is the echo of a `Level()` command (i.e. level 1 no longer comes back as 3), with the `matterToShelly()` and `shellyToMatter()` helpers.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 

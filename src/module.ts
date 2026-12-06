@@ -100,7 +100,8 @@ import {
   xyColorToRgbColor,
 } from 'matterbridge/utils';
 
-import { shellyCoverCommandHandler, shellyIdentifyCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from './commandHandlers.js';
+import { getFinalOnOff, shellyCoverCommandHandler, shellyIdentifyCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from './commandHandlers.js';
+import { shellyToMatter } from './helpers.js';
 import type { DiscoveredDevice } from './mdnsScanner.js';
 // Shelly imports
 import { Shelly } from './shelly.js';
@@ -878,14 +879,44 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           child.subscribeCommand(OnOff, 'off', () => {
             shellyLightCommandHandler(child, component, 'Off');
           });
+          // An onOffLight has no LevelControl cluster: subscribeCommand() would log a cluster not found error for each level command
+          if (child.hasClusterServer(LevelControl)) {
+            // Matter 1.6.1 Application Cluster § 1.6.4.1.3 and § 1.6.6.9.1: Matterbridge does not emit a moveToLevel that is not executed while off (ExecuteIfOff = 0)
+            // Matter 1.6.1 Application Cluster § 1.6.7.1.1: the Level is clipped to MinLevel and MaxLevel, so the final CurrentLevel is sent
+            child.subscribeCommand(LevelControl, 'moveToLevel', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.4.1.2: the 'with On/Off' variant turns the light on above MinLevel and off at MinLevel.
+            // Matterbridge updates the OnOff attribute without emitting on() or off(), and a Shelly does not change its on/off state with the brightness alone, so On() or Off() is sent with the Level().
+            child.subscribeCommand(LevelControl, 'moveToLevelWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', getFinalOnOff(data), data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.7.2.3 and § 1.6.7.3.4: Matterbridge does not manage the transitions, so CurrentLevel goes at once to MaxLevel or MinLevel (move) or by StepSize (step): the final CurrentLevel is sent
+            child.subscribeCommand(LevelControl, 'moveWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', getFinalOnOff(data), data.attributes.currentLevel);
+            });
+            child.subscribeCommand(LevelControl, 'stepWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', getFinalOnOff(data), data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.4.1.2: move and step do not affect the OnOff attribute, so only the final CurrentLevel is sent. Matterbridge does not emit them when not executed while off (ExecuteIfOff = 0)
+            child.subscribeCommand(LevelControl, 'move', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            child.subscribeCommand(LevelControl, 'step', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.7.4.1: stop leaves CurrentLevel at its value, which is already final because Matterbridge does not manage the transitions: the current level is sent again.
+            // Stop and StopWithOnOff are identical: the dependency on On/Off is determined by the command being stopped, so the OnOff state is unchanged and only the level is sent.
+            // Matterbridge does not emit a stop that is not executed while off (ExecuteIfOff = 0). StopWithOnOff always executes (Matter 1.6.1 Application Cluster § 1.6.4.1.3).
+            child.subscribeCommand(LevelControl, 'stop', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            child.subscribeCommand(LevelControl, 'stopWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+          }
 
           // Add command handlers from Matter
-          child.addCommandHandler('moveToLevel', ({ request }) => {
-            shellyLightCommandHandler(child, component, 'Level', request.level);
-          });
-          child.addCommandHandler('moveToLevelWithOnOff', ({ request }) => {
-            shellyLightCommandHandler(child, component, 'Level', request.level);
-          });
           child.addCommandHandler('moveToHue', ({ request }) => {
             // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
             const saturation = child.getAttribute(ColorControl.id, 'currentSaturation', child.log);
@@ -893,7 +924,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             mbDevice.log.debug(`Sending command moveToHue => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
             if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
             device.colorCommandTimeout = setTimeout(() => {
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
             }, 500);
           });
           child.addCommandHandler('moveToSaturation', ({ request }) => {
@@ -903,28 +934,28 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             mbDevice.log.debug(`Sending command moveToSaturation => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
             if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
             device.colorCommandTimeout = setTimeout(() => {
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
             }, 500);
           });
           child.addCommandHandler('moveToHueAndSaturation', ({ request }) => {
             // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
             const rgb = hslColorToRgbColor((request.hue / 254) * 360, (request.saturation / 254) * 100, 50);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
           });
           child.addCommandHandler('moveToColor', ({ request }) => {
             // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentXAndCurrentY, child.log);
             const rgb = xyColorToRgbColor(request.colorX / 65536, request.colorY / 65536);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
           });
           child.addCommandHandler('moveToColorTemperature', ({ request }) => {
             // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, child.log);
             if (component.hasProperty('temp')) {
-              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, request.colorTemperatureMireds);
+              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, request.colorTemperatureMireds);
             } else if (component.hasProperty('ct')) {
-              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, request.colorTemperatureMireds);
+              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, request.colorTemperatureMireds);
             } else {
               const rgb = kelvinToRGB(miredToKelvin(request.colorTemperatureMireds));
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
             }
           });
 
@@ -1752,7 +1783,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (!lightComponent) continue;
           const level = lightComponent.getValue('brightness') as number;
           if (isValidNumber(level, 1, 100)) {
-            const matterLevel = Math.max(Math.min(Math.round((level / 100) * 254), 254), 1);
+            const matterLevel = shellyToMatter(level);
             this.log.info(`Configuring device ${dn}${mbDevice.deviceName}${nf} component ${hk}${label}${nf}:${zb}brightness ${YELLOW}${matterLevel}${nf}`);
             await childEndpoint.setAttribute(LevelControl.id, 'currentLevel', matterLevel, shellyDevice.log);
           }

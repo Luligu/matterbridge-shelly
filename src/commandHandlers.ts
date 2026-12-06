@@ -21,11 +21,12 @@
  * limitations under the License.
  */
 
-import type { MatterbridgeEndpoint } from 'matterbridge';
+import type { MatterbridgeEndpoint, SubscribeCommandData } from 'matterbridge';
 import { db, debugStringify, hk, idn, nf, or, rs, YELLOW } from 'matterbridge/logger';
-import type { Identify } from 'matterbridge/matter/clusters';
+import { type Identify, OnOff } from 'matterbridge/matter/clusters';
 import { isValidArray, isValidNumber, isValidObject } from 'matterbridge/utils';
 
+import { matterToShelly } from './helpers.js';
 import type { ShellyComponent, ShellyCoverComponent, ShellyLightComponent, ShellySwitchComponent } from './shellyComponent.js';
 
 /** The commands accepted by the switch command handler. */
@@ -34,6 +35,52 @@ export type ShellySwitchCommand = 'On' | 'Off' | 'Toggle';
 export type ShellyLightCommand = 'On' | 'Off' | 'Toggle' | 'Level' | 'ColorRGB' | 'ColorTemp';
 /** The commands accepted by the cover command handler. */
 export type ShellyCoverCommand = 'Stop' | 'Open' | 'Close' | 'GoToPosition' | 'GoToTiltPosition';
+
+/** The LevelControl 'with On/Off' commands that couple the OnOff attribute to the level (Matter 1.6.1 Application Cluster § 1.6.4.1.2). Stop with On/Off does not change the OnOff attribute. */
+const LEVEL_COMMANDS_WITH_ON_OFF = new Set(['moveToLevelWithOnOff', 'moveWithOnOff', 'stepWithOnOff']);
+
+/**
+ * Returns the OnOff state an executed command leaves on a light, from inside a `subscribeCommand()` listener.
+ *
+ * The light has the OnOff cluster and the LevelControl cluster with the OnOff and Lighting features (dimmableLight and above).
+ * The listener runs before the invoke transaction commits, so the effect on receipt of the command is applied to the committed
+ * OnOff state that `endpoint.getAttribute()` returns (the state before the command). Matterbridge emits only the executed commands.
+ *
+ * OnOff cluster (Matter 1.6.1 Application Cluster § 1.5.7):
+ * - On (§ 1.5.7.2.1) turns on, Off (§ 1.5.7.1.1) and OffWithEffect (§ 1.5.7.4.3) turn off, Toggle (§ 1.5.7.3.1) inverts the state.
+ * - OnWithTimedOff (§ 1.5.7.6.4) turns on: it is not emitted when discarded (AcceptOnlyWhenOn while off) or in the delayed off state.
+ * - OnWithRecallGlobalScene (§ 1.5.7.5.1) recalls the global scene and turns on: it is not emitted when discarded (GlobalSceneControl TRUE).
+ *
+ * LevelControl cluster (Matter 1.6.1 Application Cluster § 1.6):
+ * - MoveToLevelWithOnOff, MoveWithOnOff and StepWithOnOff (§ 1.6.4.1.2) turn off when CurrentLevel is at MinLevel and on otherwise.
+ *   The CurrentLevel in the listener attributes is already final because Matterbridge does not manage the transitions.
+ *   MinLevel is 1 with the Lighting feature (§ 1.6.4.2 and § 1.6.6.4).
+ *   With CurrentLevel null (an undefined value, § 1.6.4.2) the coupling cannot apply and the OnOff state is returned unchanged.
+ * - StopWithOnOff (§ 1.6.7.4.1) and the commands without On/Off (§ 1.6.4.1.2) leave the OnOff state unchanged.
+ *
+ * Any other command leaves the OnOff state unchanged.
+ *
+ * Temporary helper: it will move to matterbridgeEndpointHelpers.
+ *
+ * @param {SubscribeCommandData} data - The data received by the `subscribeCommand()` listener of a light. Use it only in the synchronous body of the listener.
+ * @returns {boolean} The final OnOff state.
+ */
+export function getFinalOnOff(data: SubscribeCommandData<unknown, object>): boolean {
+  const { endpoint, cluster, command } = data;
+  const onOff = endpoint.getAttribute(OnOff, 'onOff') === true;
+  if (cluster === 'onOff') {
+    if (command === 'on' || command === 'onWithTimedOff' || command === 'onWithRecallGlobalScene') return true;
+    if (command === 'off' || command === 'offWithEffect') return false;
+    if (command === 'toggle') return !onOff;
+  }
+  if (cluster !== 'levelControl' || !LEVEL_COMMANDS_WITH_ON_OFF.has(command)) return onOff;
+  const attributes = data.attributes;
+  // CurrentLevel null is an undefined value (Matter 1.6.1 Application Cluster § 1.6.4.2): the coupling cannot apply, the OnOff state is unchanged
+  if (!('currentLevel' in attributes) || typeof attributes.currentLevel !== 'number') return onOff;
+  // MinLevel SHALL be 1 with the Lighting feature (Matter 1.6.1 Application Cluster § 1.6.6.4)
+  const minLevel = 'minLevel' in attributes && typeof attributes.minLevel === 'number' ? attributes.minLevel : 1;
+  return attributes.currentLevel > minLevel;
+}
 
 /**
  * Handles the identify command for a Shelly device.
@@ -70,6 +117,7 @@ export function shellySwitchCommandHandler(endpoint: MatterbridgeEndpoint, switc
  * @param {MatterbridgeDevice} endpoint - The Matterbridge device endpoint.
  * @param {ShellyLightComponent} lightComponent - The Shelly light component.
  * @param {ShellyLightCommand} command - The command to execute.
+ * @param {boolean} [state] - The optional final on/off state: with the Level command, On() or Off() is sent after Level() (i.e. for moveToLevelWithOnOff, moveWithOnOff and stepWithOnOff).
  * @param {number | null} [level] - The level for the command.
  * @param {{ r: number; g: number; b: number }} [color] - The color for the command.
  * @param {number} [color.r] - The red component of the color.
@@ -81,6 +129,7 @@ export function shellyLightCommandHandler(
   endpoint: MatterbridgeEndpoint,
   lightComponent: ShellyLightComponent,
   command: ShellyLightCommand,
+  state?: boolean,
   level?: number | null,
   color?: { r: number; g: number; b: number },
   colorTemp?: number,
@@ -96,10 +145,19 @@ export function shellyLightCommandHandler(
 
   // Send Level() command
   if (command === 'Level' && isValidNumber(level, 1, 254)) {
-    const shellyLevel = Math.max(Math.min(Math.round((level / 254) * 100), 100), 1);
+    const shellyLevel = matterToShelly(level);
     lightComponent.Level(shellyLevel);
     endpoint.log.info(
       `${db}Sent command ${hk}${lightComponent.name}${db}:${hk}${lightComponent.id}${db}:${hk}Level(${YELLOW}${shellyLevel}${hk})${db} to shelly device ${idn}${lightComponent.device.id}${rs}${db}`,
+    );
+  }
+
+  // Send On() or Off() with the Level() command: a Shelly does not change its on/off state with the brightness alone
+  if (command === 'Level' && state !== undefined) {
+    if (state) lightComponent.On();
+    else lightComponent.Off();
+    endpoint.log.info(
+      `${db}Sent command ${hk}${lightComponent.name}${db}:${hk}${lightComponent.id}${db}:${hk}${state ? 'On' : 'Off'}()${db} to shelly device ${idn}${lightComponent.device.id}${rs}${db}`,
     );
   }
 

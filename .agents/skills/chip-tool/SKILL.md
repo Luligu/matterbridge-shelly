@@ -27,7 +27,7 @@ The Matterbridge frontend is served at `http://localhost:8283` or `http://[::1]:
    node .agents/skills/chip-tool/scripts/preflight.mjs
    ```
 
-   Options: `--port 8283` (frontend port), `--password ''` (frontend password, empty by default), `--storage ./temp` (controller storage), `--timeout 5000` (ms per request). It creates `./temp` if missing, logs in to the frontend with the password and queries `/api/settings`, `/api/plugins`, `/api/devices` and `/api/matter` over the WebSocket. It never prints pairing codes and never starts CHIP Tool.
+   Options: `--port 8283` (frontend port), `--password ''` (frontend password, empty by default), `--storage ./temp` (controller storage), `--timeout 5000` (ms per request). It creates `./temp` if missing, logs in to the frontend with the password and queries `/api/settings`, `/api/plugins`, `/api/devices` and `/api/matter` over the WebSocket. It never starts CHIP Tool. Each `matter` entry includes the full `/api/matter` response in `api`, with the manual pairing code and the QR payload.
 
 2. Read `status` and act on it:
 
@@ -38,7 +38,7 @@ The Matterbridge frontend is served at `http://localhost:8283` or `http://[::1]:
    | `RUNNING`      | The frontend is reachable, but no server node is paired to this CHIP Tool controller  | Only **Pair** or **Reset** can run                                 |
    | `READY`        | `./temp` holds controller storage and a server node has a CHIP Tool fabric (`0xFFF1`) | **Command**, **Read**, **Write**, **Unpair** and **Reset** can run |
 
-   The other fields: `chipTool` (path), `storage` (`directory`, `present`, `files`), `frontend` (base URL), `settings` (`profile`, `bridgeMode`, `matterbridgeDirectory`, `fileLogger`, `matterFileLogger`, and `matterbridgeLog` / `matterLog` with `path` and `readable`), `plugins`, `devices` (`plugin`, `deviceName`, `serialNumber`, `endpoint`, `deviceType`), `matter` (one entry per server node: `id`, `commissioned`, `windowOpen`, `chipToolFabric`, `fabrics`) and `errors`. Use `devices[].endpoint` as `ENDPOINT` and `storage.directory` as `STORAGE`.
+   The other fields: `chipTool` (path), `storage` (`directory`, `present`, `files`), `frontend` (base URL), `settings` (`profile`, `bridgeMode`, `matterbridgeDirectory`, `fileLogger`, `matterFileLogger`, and `matterbridgeLog` / `matterLog` with `path` and `readable`), `plugins`, `devices` (`plugin`, `deviceName`, `serialNumber`, `endpoint`, `deviceType`), `matter` (one entry per server node: `id`, `commissioned`, `windowOpen`, `chipToolFabric`, `fabrics`, `api`) and `errors`. Use `devices[].endpoint` as `ENDPOINT` and `storage.directory` as `STORAGE`.
 
 3. Report a short summary from the JSON: status, profile, devices with their endpoints, pairing state and file logging. Leave logging settings unchanged.
 4. If CHIP Tool is unavailable, stop after reporting the summary. Otherwise ask the user to choose **pair**, **unpair**, **reset**, **command**, **read**, or **write**. If they already specified the action, use it. Run **Pair**, **Unpair**, or **Reset** only when explicitly requested. Device commands and attribute reads and writes use the existing CHIP Tool fabric. Identify the target Matterbridge profile and node. The examples below use node ID `1` and the default CHIP Tool commissioner (`alpha`). For existing pairings, match the node ID and commissioner originally used. If the target is ambiguous, ask before mutating it. In the command examples, `NODE_ID` and `STORAGE` are shell variables holding the selected values. For a non-default commissioner, pass its `--commissioner-name` on every relevant command.
@@ -46,7 +46,7 @@ The Matterbridge frontend is served at `http://localhost:8283` or `http://[::1]:
 ## Pair
 
 1. If controller storage already exists, use the live check under **Unpair** before opening a commissioning window. If the target already has this controller fabric, report that it is already paired and finish without running a pairing command or opening the commissioning window. If another node answers on that ID, use a different, unused node ID. Resolve inconclusive results from the target profile before reusing the ID.
-2. Check the target profile in the Matterbridge frontend. Confirm whether its commissioning window is open and that the active window has a manual pairing code or QR payload. If closed, use **Start pairing** for that profile and check again. If the frontend is inaccessible, ask the user to open the window and supply the current code. Keep pairing codes out of summaries, files, and any displayed diagnostics.
+2. Check the target profile in the Matterbridge frontend. Confirm whether its commissioning window is open and that the active window has a manual pairing code or QR payload. If closed, use **Start pairing** for that profile and check again. If the frontend is inaccessible, ask the user to open the window and supply the current code.
 3. For terminal access to a profile with no frontend password, send `POST /api/login` with an empty password to the profile's frontend, then query `/api/matter` on that frontend's WebSocket using a request shaped like the following.
 
    ```json
@@ -55,7 +55,7 @@ The Matterbridge frontend is served at `http://localhost:8283` or `http://[::1]:
 
    The parameter `id` selects the server node. Read `windowStatus`, `advertising`, `advertiseTime`, and the pairing codes from the matching successful response. A nonzero `windowStatus` or an advertisement flagged active and started within the last 15 minutes indicates an open window. If the window is closed, send `startCommission: true` inside `params`, then query status again with a new request ID because the start response can contain the prior status. Matterbridge’s Start pairing action opens a basic commissioning window using the node’s existing manual pairing code or QR payload. Use HTTPS and WSS for an HTTPS frontend. For a password-protected frontend, use its authenticated UI or ask the user for the active code. Use a bounded timeout for requests.
 
-4. Commission with the chosen code. Set `PAIRING_CODE` from the active window without printing it. The on-network flag is for Matterbridge on the local network.
+4. Commission with the chosen code. Set `PAIRING_CODE` from the active window (`matter[].api.manualPairingCode` in the preflight output). The on-network flag is for Matterbridge on the local network.
 
    ```sh
    chip-tool pairing code "$NODE_ID" "$PAIRING_CODE" --storage-directory "$STORAGE" --use-only-onnetwork-discovery 1

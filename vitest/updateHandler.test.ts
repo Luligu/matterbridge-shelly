@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import type { MatterbridgeEndpoint, PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, hk, idn, LogLevel, nf, rs, zb } from 'matterbridge/logger';
-import { PowerSource } from 'matterbridge/matter/clusters';
+import { LevelControl, PowerSource } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import {
   addMatterbridge,
@@ -294,6 +294,35 @@ describe('ShellyPlatform', () => {
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'input:0', 'event_cnt', 1);
         device.getComponent('input:0')?.setValue('event', 'L'); // Long
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'input:0', 'event_cnt', 1);
+      });
+    }
+
+    if (shellyId.id === 'shellybulbduo-3494546BA551') {
+      it(`should keep the exact level when the brightness is the echo of the level and update it when the brightness changes`, async () => {
+        expect(device).not.toBeUndefined();
+        if (!device) return;
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const light = endpoint.getChildEndpointById('light:0');
+        expect(light).not.toBeUndefined();
+        if (!light) return;
+
+        // Echo of Level(1) sent for level 1: shellyToMatter(1) would be 3
+        await light.setAttribute(LevelControl, 'currentLevel', 1);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'brightness', 1);
+        await flushAsync();
+        expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(1);
+
+        // Echo of Level(79) sent for level 200: shellyToMatter(79) would be 201
+        await light.setAttribute(LevelControl, 'currentLevel', 200);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'brightness', 79);
+        await flushAsync();
+        expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(200);
+
+        // A brightness changed on the device updates the level
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'brightness', 50);
+        await flushAsync();
+        expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(127);
       });
     }
 
