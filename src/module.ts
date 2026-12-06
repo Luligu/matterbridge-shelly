@@ -918,7 +918,6 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
 
           // Add command handlers from Matter
           child.addCommandHandler('moveToHue', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
             const saturation = child.getAttribute(ColorControl.id, 'currentSaturation', child.log);
             const rgb = hslColorToRgbColor((request.hue / 254) * 360, (saturation / 254) * 100, 50);
             mbDevice.log.debug(`Sending command moveToHue => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
@@ -928,7 +927,6 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             }, 500);
           });
           child.addCommandHandler('moveToSaturation', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
             const hue = child.getAttribute(ColorControl.id, 'currentHue', child.log);
             const rgb = hslColorToRgbColor((hue / 254) * 360, (request.saturation / 254) * 100, 50);
             mbDevice.log.debug(`Sending command moveToSaturation => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
@@ -938,17 +936,14 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             }, 500);
           });
           child.addCommandHandler('moveToHueAndSaturation', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
             const rgb = hslColorToRgbColor((request.hue / 254) * 360, (request.saturation / 254) * 100, 50);
             shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
           });
           child.addCommandHandler('moveToColor', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentXAndCurrentY, child.log);
             const rgb = xyColorToRgbColor(request.colorX / 65536, request.colorY / 65536);
             shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
           });
           child.addCommandHandler('moveToColorTemperature', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, child.log);
             if (component.hasProperty('temp')) {
               shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, request.colorTemperatureMireds);
             } else if (component.hasProperty('ct')) {
