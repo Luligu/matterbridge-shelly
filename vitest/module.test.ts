@@ -830,6 +830,10 @@ describe('ShellyPlatform', () => {
     const cctEndpoint = device.getChildEndpointById('cct:0')!;
     expect(cctEndpoint).toBeDefined();
     if (!cctEndpoint) return;
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTempPhysicalMinMireds')).toBe(200);
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds')).toBe(370);
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(370);
+    expect(cctEndpoint.getAttribute(ColorControl, 'coupleColorTempToLevelMinMireds')).toBe(200);
     await cctEndpoint.setAttribute('onOff', 'onOff', false);
     await cctEndpoint.setAttribute('levelControl', 'currentLevel', 100);
     await cctEndpoint.setAttribute('colorControl', 'colorTemperatureMireds', 300);
@@ -838,32 +842,35 @@ describe('ShellyPlatform', () => {
     expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(300);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { state: true, brightness: 50, ct: 3000 } });
     // oxfmt-ignore
-    await waiter('Cct on', () => cctEndpoint.getAttribute('onOff', 'onOff') === true && cctEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 454, true, 5000, 10);
+    await waiter('Cct on', () => cctEndpoint.getAttribute('onOff', 'onOff') === true && cctEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 333, true, 5000, 10);
     expect(cctEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
     expect(cctEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(127);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(454);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(333);
     expect(cctEndpoint.getAttribute('colorControl', 'colorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
     expect(cctEndpoint.getAttribute('colorControl', 'enhancedColorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 2700 } });
-    await waiter('Cct ct 2700', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 500, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(500);
+    await waiter('Cct ct 2700', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 370, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(370);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 6500 } });
-    await waiter('Cct ct 6500', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 6500', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 6600 } });
-    await waiter('Cct ct 6600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 6600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 1600 } });
-    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 1600 } });
-    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 1600 } });
-    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 4329 } });
-    await waiter('Cct ct 4329', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 250, true, 5000, 10);
+    await waiter('Cct ct 4329', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 231, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(231);
+    shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 4000 } });
+    await waiter('Cct ct 4000', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 250, true, 5000, 10);
     expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
 
     // Test updates on rgb
@@ -916,6 +923,12 @@ describe('ShellyPlatform', () => {
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, brightness: 20 });
 
+    // moveToHue runs first with no pending color timeout, then moveToSaturation clears the previous one (the shellyplusrgbwpm test runs them in the opposite order)
+    await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [209, 255, 0] }));
+    await rgbEndpoint.executeCommandHandler('moveToSaturation', getMoveToSaturationRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [103, 135, 153] }));
+
     await rgbEndpoint.executeCommandHandler(
       'moveToHueAndSaturation',
       { hue: 50, saturation: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
@@ -929,13 +942,12 @@ describe('ShellyPlatform', () => {
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [144, 153, 103] });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 250, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 250,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}206${hk}, ${YELLOW}166${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
@@ -963,50 +975,118 @@ describe('ShellyPlatform', () => {
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, brightness: 20 });
 
     loggerLogSpy.mockClear();
-    await cctEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 250, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 250,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}250${hk}->${YELLOW}4329${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}250${hk}->${YELLOW}4000${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 4329 });
+    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 4000 });
 
     loggerLogSpy.mockClear();
-    await cctEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 500, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 500,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}500${hk}->${YELLOW}2700${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}370${hk}->${YELLOW}2700${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 2700 });
 
     loggerLogSpy.mockClear();
-    await cctEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 147, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 147,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}147${hk}->${YELLOW}5000${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}200${hk}->${YELLOW}5000${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 5000 });
+
+    // moveColorTemperature, stepColorTemperature and stopMoveStep send the final ColorTemperatureMireds: Matterbridge does not manage the transitions
+    const ctArgs = [shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set'] as const;
+    const ctOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    const ctCases = [
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', {
+            moveMode: ColorControl.MoveMode.Up,
+            rate: 10,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        370,
+        2700,
+      ],
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'stepColorTemperature', {
+            stepMode: ColorControl.StepMode.Down,
+            stepSize: 120,
+            transitionTime: 0,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        250,
+        4000,
+      ],
+      [async (): Promise<void> => cctEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', ctOptions), 250, 4000],
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', {
+            moveMode: ColorControl.MoveMode.Down,
+            rate: 10,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        200,
+        5000,
+      ],
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'stepColorTemperature', {
+            stepMode: ColorControl.StepMode.Up,
+            stepSize: 170,
+            transitionTime: 0,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        370,
+        2700,
+      ],
+    ] as const;
+    for (const [invoke, mireds, ct] of ctCases) {
+      fetch.mockClear();
+      await invoke();
+      expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(mireds);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(...ctArgs, { id: 0, ct });
+    }
+
+    // stopMoveStep is forwarded only in color temperature mode: after a hue and saturation command it sends nothing
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', { hue: 50, saturation: 50, transitionTime: 0, ...ctOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', ctOptions);
+    expect(fetch).not.toHaveBeenCalled();
 
     fetch.mockRestore();
 
     await shellyPlatform.onConfigure();
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
 
     cleanup();
     shellyPro.destroy();
@@ -1196,13 +1276,12 @@ describe('ShellyPlatform', () => {
     );
     expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [144, 153, 103] });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 250, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 250,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}206${hk}, ${YELLOW}166${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
@@ -1301,15 +1380,7 @@ describe('ShellyPlatform', () => {
     }
     await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
 
-    await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
-    // oxfmt-ignore
-    await waiter('moveToHue sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})`)), true, 5000, 10);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
-    );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [209, 255, 0] });
-
+    // moveToSaturation runs first with no pending color timeout, then moveToHue clears the previous one
     await rgbEndpoint.executeCommandHandler('moveToSaturation', getMoveToSaturationRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
     // oxfmt-ignore
     await waiter('moveToSaturation sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}153${hk}, ${YELLOW}103${hk}, ${YELLOW}109${hk})`)), true, 5000, 10);
@@ -1318,6 +1389,15 @@ describe('ShellyPlatform', () => {
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}153${hk}, ${YELLOW}103${hk}, ${YELLOW}109${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [153, 103, 109] });
+
+    await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    // oxfmt-ignore
+    await waiter('moveToHue sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})`)), true, 5000, 10);
+    expect(loggerLogSpy).toHaveBeenCalledWith(
+      LogLevel.INFO,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    );
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [209, 255, 0] });
 
     await rgbEndpoint.executeCommandHandler('moveToColor', getMoveToColorRequest(16384, 16384, 0, false), 'colorControl', {} as any, rgbEndpoint);
     expect(loggerLogSpy).toHaveBeenCalledWith(

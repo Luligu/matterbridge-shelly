@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import type { MatterbridgeEndpoint, PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, hk, idn, LogLevel, nf, rs, zb } from 'matterbridge/logger';
-import { LevelControl, PowerSource } from 'matterbridge/matter/clusters';
+import { ColorControl, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import {
   addMatterbridge,
@@ -40,7 +40,7 @@ import { ShellyComponent } from '../src/shellyComponent.js';
 import { ShellyDevice } from '../src/shellyDevice.js';
 import { ShellyProperty } from '../src/shellyProperty.js';
 import { UdpServer } from '../src/udpServer.js';
-import { shellyUpdateHandler } from '../src/updateHandler.js';
+import { shellyUpdateHandler, updateShellyColorTemperature } from '../src/updateHandler.js';
 import { WsClient } from '../src/wsClient.js';
 import { WsServer } from '../src/wsServer.js';
 
@@ -298,6 +298,54 @@ describe('ShellyPlatform', () => {
     }
 
     if (shellyId.id === 'shellybulbduo-3494546BA551') {
+      it('should report the reciprocal color temperature for a Gen 1 light', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 light fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        if (!light) throw new Error('Missing Gen 1 light endpoint');
+
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMinMireds')).toBe(154);
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds')).toBe(370);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 5000);
+        await flushAsync();
+        expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(200);
+
+        const component = device.getComponent('light:0');
+        if (!component) throw new Error('Missing Gen 1 light component');
+        component.setValue('temp', 4000);
+        await shellyPlatform.onConfigure();
+        expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
+      });
+
+      it.each([
+        { minMireds: undefined, maxMireds: 370 },
+        { minMireds: 154, maxMireds: undefined },
+      ])('should skip a Kelvin report with missing Matter bounds ($minMireds, $maxMireds)', async ({ minMireds, maxMireds }) => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 light fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        if (!light) throw new Error('Missing Gen 1 light endpoint');
+
+        const getAttribute = vi.spyOn(light, 'getAttribute').mockReturnValueOnce(minMireds).mockReturnValueOnce(maxMireds);
+        const setCluster = vi.spyOn(light, 'setCluster');
+        try {
+          await updateShellyColorTemperature(light, 5000, device);
+          expect(setCluster).not.toHaveBeenCalled();
+        } finally {
+          getAttribute.mockRestore();
+          setCluster.mockRestore();
+        }
+      });
+
+      it('should skip a Kelvin report on an endpoint without Color Control', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 light fixture');
+        const setCluster = vi.spyOn(endpoint, 'setCluster');
+        try {
+          await updateShellyColorTemperature(endpoint, 5000, device);
+          expect(setCluster).not.toHaveBeenCalled();
+        } finally {
+          setCluster.mockRestore();
+        }
+      });
+
       it(`should keep the exact level when the brightness is the echo of the level and update it when the brightness changes`, async () => {
         expect(device).not.toBeUndefined();
         if (!device) return;
@@ -521,6 +569,39 @@ describe('ShellyPlatform', () => {
     }
 
     if (shellyId.id === 'shellycolorbulb-485519EE12A7') {
+      it('should keep hue and saturation mode when configuring a Gen 1 bulb in its color profile', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 color bulb fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        if (!light) throw new Error('Missing Gen 1 color bulb endpoint');
+
+        expect(device.getComponent('light:0')?.getProperty('temp')?.value).toBe(6465);
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMinMireds')).toBe(154);
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds')).toBe(333);
+        // Set the profile explicitly because this fixture supplies the mode in its status payload.
+        const originalProfile = device.profile;
+        device.profile = 'color';
+        try {
+          await shellyPlatform.onConfigure();
+          expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+          expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(333);
+
+          // A temp update in the color profile is not reported, as in onConfigure()
+          shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 4000);
+          await flushAsync();
+          expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+          expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(333);
+
+          // Outside the color profile the temp update switches to color temperature mode
+          device.profile = 'white';
+          shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 4000);
+          await flushAsync();
+          expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
+          expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
+        } finally {
+          device.profile = originalProfile;
+        }
+      });
+
       it(`should update light for shellycolorbulb`, async () => {
         expect(device).not.toBeUndefined();
         if (!device) return;
@@ -533,21 +614,6 @@ describe('ShellyPlatform', () => {
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'green', 128);
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 128);
         await flushAsync(undefined, undefined, 50);
-      });
-    }
-
-    if (shellyId.id === 'shellyprorgbwwpm-2CBCBBA78F00') {
-      it(`should fall back to the default color temperature range when ct_range is invalid`, async () => {
-        expect(device).not.toBeUndefined();
-        if (!device) return;
-        expect(endpoint).not.toBeUndefined();
-        if (!endpoint) return;
-        const cct = device.getComponent('cct:0');
-        expect(cct).not.toBeUndefined();
-        if (!cct) return;
-        expect(cct.getProperty('ct_range')).not.toBeUndefined();
-        cct.setValue('ct_range', undefined);
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'cct:0', 'ct', 4000);
       });
     }
 

@@ -21,6 +21,26 @@
  * limitations under the License.
  */
 
+import { isValidArray, isValidNumber } from 'matterbridge/utils';
+
+import type { ShellyComponent } from './shellyComponent.js';
+
+/**
+ * Get the Shelly light's native color temperature range in kelvin.
+ *
+ * @param {ShellyComponent} component - The Shelly light component.
+ * @returns {readonly [number, number]} The ordered Kelvin range, with model defaults for missing or invalid configuration.
+ */
+export function getShellyColorTemperatureRange(component: ShellyComponent): readonly [number, number] {
+  if (component.device.gen === 1) return [component.device.model === 'SHBDUO-1' ? 2700 : 3000, 6500];
+
+  const range = component.getProperty('ct_range')?.value;
+  if (isValidArray(range, 2, 2) && isValidNumber(range[0], 2700, 6500) && isValidNumber(range[1], range[0], 6500)) {
+    return [range[0], range[1]];
+  }
+  return [2700, 6500];
+}
+
 /**
  * Convert a Matter LevelControl level (1-254) to a Shelly brightness (1-100).
  *

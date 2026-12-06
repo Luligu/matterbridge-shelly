@@ -4,9 +4,59 @@
  * @author Luca Liguori
  */
 
-import { matterToShelly, shellyToMatter } from '../src/helpers.js';
+import { getShellyColorTemperatureRange, matterToShelly, shellyToMatter } from '../src/helpers.js';
+import { ShellyComponent } from '../src/shellyComponent.js';
+import type { ShellyDevice } from '../src/shellyDevice.js';
+import type { ShellyData } from '../src/shellyTypes.js';
 
 describe('helpers', () => {
+  describe('getShellyColorTemperatureRange', () => {
+    function createLight(gen: number, model: string, data?: ShellyData): ShellyComponent {
+      const device = { gen, model } as ShellyDevice;
+      return new ShellyComponent(device, 'light:0', 'Light', data);
+    }
+
+    test.each([
+      { model: 'SHBDUO-1', min: 2700 },
+      { model: 'SHCB-1', min: 3000 },
+    ])('should use the Gen 1 limits for $model even when ct_range is present', ({ model, min }) => {
+      const component = createLight(1, model, { ct_range: [3600, 5000] });
+      expect(getShellyColorTemperatureRange(component)).toEqual([min, 6500]);
+    });
+
+    test.each([
+      { gen: 2, range: [2700, 5000] },
+      { gen: 3, range: [3000, 6500] },
+      { gen: 4, range: [4000, 4000] },
+    ])('should use the configured Gen $gen range $range', ({ gen, range }) => {
+      const component = createLight(gen, 'CCT', { ct_range: range });
+      expect(getShellyColorTemperatureRange(component)).toEqual(range);
+    });
+
+    test('should use the default range when ct_range is absent', () => {
+      expect(getShellyColorTemperatureRange(createLight(2, 'CCT'))).toEqual([2700, 6500]);
+    });
+
+    test.each([
+      { name: 'undefined value', value: undefined },
+      { name: 'null value', value: null },
+      { name: 'non-array value', value: { min: 3000, max: 5000 } },
+      { name: 'too few entries', value: [3000] },
+      { name: 'too many entries', value: [2700, 4000, 5000] },
+      { name: 'non-numeric minimum', value: ['3000', 5000] },
+      { name: 'non-numeric maximum', value: [3000, '5000'] },
+      { name: 'non-finite minimum', value: [Number.NaN, 5000] },
+      { name: 'non-finite maximum', value: [3000, Number.POSITIVE_INFINITY] },
+      { name: 'minimum below 2700 K', value: [2699, 5000] },
+      { name: 'minimum above 6500 K', value: [6501, 6501] },
+      { name: 'maximum above 6500 K', value: [3000, 6501] },
+      { name: 'maximum below the minimum', value: [5000, 3000] },
+    ])('should use the default range for $name', ({ value }) => {
+      const component = createLight(2, 'CCT', { ct_range: value });
+      expect(getShellyColorTemperatureRange(component)).toEqual([2700, 6500]);
+    });
+  });
+
   test.each([
     [1, 1],
     [2, 1],

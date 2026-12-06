@@ -93,6 +93,7 @@ import {
   isValidNumber,
   isValidObject,
   isValidString,
+  kelvinToMired,
   kelvinToRGB,
   miredToKelvin,
   rgbColorToHslColor,
@@ -101,7 +102,7 @@ import {
 } from 'matterbridge/utils';
 
 import { getFinalOnOff, shellyCoverCommandHandler, shellyIdentifyCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from './commandHandlers.js';
-import { shellyToMatter } from './helpers.js';
+import { getShellyColorTemperatureRange, shellyToMatter } from './helpers.js';
 import type { DiscoveredDevice } from './mdnsScanner.js';
 // Shelly imports
 import { Shelly } from './shelly.js';
@@ -110,7 +111,7 @@ import { ShellyDevice } from './shellyDevice.js';
 import { shellyFetch } from './shellyFetch.js';
 import type { ShellyDataType, ShellyDeviceId, ShellyEvent } from './shellyTypes.js';
 import { normalizeId } from './shellyUtils.js';
-import { shellyUpdateHandler } from './updateHandler.js';
+import { shellyUpdateHandler, updateShellyColorTemperature } from './updateHandler.js';
 
 export interface ShellyPlatformConfig extends PlatformConfig {
   username: string;
@@ -859,11 +860,15 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (deviceType.code === dimmableLight.code || deviceType.code === colorTemperatureLight.code || deviceType.code === extendedColorLight.code) {
             child.createDefaultLevelControlClusterServer();
           }
-          if (deviceType.code === colorTemperatureLight.code) {
-            child.createCtColorControlClusterServer();
-          }
-          if (deviceType.code === extendedColorLight.code) {
-            child.createDefaultColorControlClusterServer();
+          if (deviceType.code === colorTemperatureLight.code || deviceType.code === extendedColorLight.code) {
+            const range = component.hasProperty('ct') || component.hasProperty('temp') ? getShellyColorTemperatureRange(component) : undefined;
+            const minMireds = range ? kelvinToMired(range[1]) : 147;
+            const maxMireds = range ? kelvinToMired(range[0]) : 500;
+            if (deviceType.code === colorTemperatureLight.code) {
+              child.createCtColorControlClusterServer(maxMireds, minMireds, maxMireds);
+            } else {
+              child.createDefaultColorControlClusterServer(0, 0, 0, 0, maxMireds, minMireds, maxMireds);
+            }
           }
 
           // Add the electrical measurementa cluster on the same endpoint
@@ -917,17 +922,41 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             });
           }
 
+          // Subscribe to the executed ColorControl color temperature Matter commands: moveToColorTemperature, moveColorTemperature, stepColorTemperature and stopMoveStep
+          // A light without the ColorControl cluster would log a cluster not found error for each subscription
+          if (child.hasClusterServer(ColorControl)) {
+            // ColorTemperatureMireds is optional in the cluster typing (ColorTemperature feature): every color light created here has the feature
+            const sendColorTemperature = (colorTemperatureMireds: number | undefined): void => {
+              // v8 ignore next - the ColorTemperature feature is always present on the color lights
+              if (colorTemperatureMireds === undefined) return;
+              if (component.hasProperty('temp') || component.hasProperty('ct')) {
+                shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, colorTemperatureMireds);
+              } else {
+                const rgb = kelvinToRGB(miredToKelvin(colorTemperatureMireds));
+                shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+              }
+            };
+            // Matter 1.6.1 Application Cluster § 3.2.8.14: the ColorTemperatureMireds is clipped to the physical range, so the final ColorTemperatureMireds is sent.
+            // Matterbridge does not emit the color commands that are not executed while off (ExecuteIfOff = 0).
+            child.subscribeCommand(ColorControl, 'moveToColorTemperature', (data) => {
+              sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+            // Matter 1.6.1 Application Cluster § 3.2.8.21 and § 3.2.8.22: Matterbridge does not manage the transitions, so ColorTemperatureMireds goes at once
+            // to the maximum or minimum mireds (move) or by StepSize (step): the final ColorTemperatureMireds is sent. A move with MoveMode Stop sends the current value again.
+            child.subscribeCommand(ColorControl, 'moveColorTemperature', (data) => {
+              sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+            child.subscribeCommand(ColorControl, 'stepColorTemperature', (data) => {
+              sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+            // Matter 1.6.1 Application Cluster § 3.2.8.20: stopMoveStep leaves the attributes at their value, which is already final because Matterbridge does not manage the transitions.
+            // Only in color temperature mode the current ColorTemperatureMireds is sent again: the hue, saturation and xy modes are not forwarded.
+            child.subscribeCommand(ColorControl, 'stopMoveStep', (data) => {
+              if (data.attributes.colorMode === ColorControl.ColorMode.ColorTemperatureMireds) sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+          }
+
           // Add command handlers from ColorControl Matter cluster
-          child.addCommandHandler('moveToColorTemperature', ({ request }) => {
-            if (component.hasProperty('temp')) {
-              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, request.colorTemperatureMireds);
-            } else if (component.hasProperty('ct')) {
-              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, request.colorTemperatureMireds);
-            } else {
-              const rgb = kelvinToRGB(miredToKelvin(request.colorTemperatureMireds));
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-            }
-          });
           child.addCommandHandler('moveToHue', ({ request }) => {
             const saturation = child.getAttribute(ColorControl.id, 'currentSaturation', child.log);
             const rgb = hslColorToRgbColor((request.hue / 254) * 360, (saturation / 254) * 100, 50);
@@ -1799,9 +1828,6 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
             }
           }
-          if (lightComponent.hasProperty('temp') && shellyDevice.profile !== 'color') {
-            await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, shellyDevice.log);
-          }
           if (lightComponent.hasProperty('rgb') && shellyDevice.profile !== 'white') {
             const rgb = lightComponent.getValue('rgb') as object;
             if (isValidArray(rgb, 3, 3) && isValidNumber(rgb[0], 0, 255) && isValidNumber(rgb[1], 0, 255) && isValidNumber(rgb[2], 0, 255)) {
@@ -1815,6 +1841,12 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
             }
           }
+        }
+        // Use the Shelly reading to refresh any temperature persisted under the old conversion.
+        if (childEndpoint.hasClusterServer(ColorControl)) {
+          const lightComponent = shellyDevice.getComponent(label);
+          const temperature = lightComponent?.getProperty('ct')?.value ?? (shellyDevice.profile === 'color' ? undefined : lightComponent?.getProperty('temp')?.value);
+          await updateShellyColorTemperature(childEndpoint, temperature, shellyDevice);
         }
         // Configure the cluster WindowCovering attribute currentPositionLiftPercent100ths
         if (label.startsWith('cover') || label.startsWith('roller')) {

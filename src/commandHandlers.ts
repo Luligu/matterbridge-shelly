@@ -24,9 +24,9 @@
 import type { MatterbridgeEndpoint, SubscribeCommandData } from 'matterbridge';
 import { db, debugStringify, hk, idn, nf, or, rs, YELLOW } from 'matterbridge/logger';
 import { type Identify, OnOff } from 'matterbridge/matter/clusters';
-import { isValidArray, isValidNumber, isValidObject } from 'matterbridge/utils';
+import { isValidNumber, isValidObject, kelvinToMired, miredToKelvin } from 'matterbridge/utils';
 
-import { matterToShelly } from './helpers.js';
+import { getShellyColorTemperatureRange, matterToShelly } from './helpers.js';
 import type { ShellyComponent, ShellyCoverComponent, ShellyLightComponent, ShellySwitchComponent } from './shellyComponent.js';
 
 /** The commands accepted by the switch command handler. */
@@ -173,18 +173,12 @@ export function shellyLightCommandHandler(
   }
 
   // Send ColorTemp() command
-  if (command === 'ColorTemp' && isValidNumber(colorTemp, 147, 500)) {
-    const minColorTemp = 147;
-    const maxColorTemp = 500;
-    let minTemp = lightComponent.device.model === 'SHBDUO-1' ? 2700 : 3000;
-    let maxTemp = 6500;
-    if (lightComponent.device.gen > 1 && isValidArray(lightComponent.getProperty('ct_range')?.value, 2, 2)) {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      const range = lightComponent.getProperty('ct_range')?.value as unknown as number[];
-      minTemp = range[0];
-      maxTemp = range[1];
-    }
-    const temp = Math.max(Math.min(Math.round(((colorTemp - minColorTemp) / (maxColorTemp - minColorTemp)) * (minTemp - maxTemp) + maxTemp), maxTemp), minTemp);
+  if (command === 'ColorTemp' && isValidNumber(colorTemp, 1, 65279)) {
+    const [minTemp, maxTemp] = getShellyColorTemperatureRange(lightComponent);
+    let temp = miredToKelvin(colorTemp);
+    // At the rounded Matter bounds, send the exact Shelly hardware limits.
+    if (colorTemp <= kelvinToMired(maxTemp)) temp = maxTemp;
+    else if (colorTemp >= kelvinToMired(minTemp)) temp = minTemp;
     lightComponent.ColorTemp(temp);
     endpoint.log.info(
       `${db}Sent command ${hk}${lightComponent.name}${db}:${hk}${lightComponent.id}${db}:${hk}ColorTemp(for model ${lightComponent.device.model} range ${minTemp}-${maxTemp} ${YELLOW}${colorTemp}${hk}->${YELLOW}${temp}${hk})${db} to shelly device ${idn}${lightComponent.device.id}${rs}${db}`,

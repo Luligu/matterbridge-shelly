@@ -42,13 +42,37 @@ import {
   Thermostat,
   WindowCovering,
 } from 'matterbridge/matter/clusters';
-import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, rgbColorToHslColor } from 'matterbridge/utils';
+import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, kelvinToMired, rgbColorToHslColor } from 'matterbridge/utils';
 
 import { matterToShelly, shellyToMatter } from './helpers.js';
 import type { ShellyPlatform } from './module.js';
 import { isLightComponent, isSwitchComponent } from './shellyComponent.js';
 import type { ShellyDevice } from './shellyDevice.js';
 import type { ShellyData, ShellyDataType } from './shellyTypes.js';
+
+/**
+ * Report the Shelly light's native temperature and color mode together.
+ *
+ * @param {MatterbridgeEndpoint} endpoint - The bridged light endpoint.
+ * @param {ShellyDataType} temperature - The Shelly temperature in kelvin. Values outside the Shelly protocol range are ignored.
+ * @param {ShellyDevice} device - The Shelly device that reported the temperature.
+ * @returns {Promise<void>} Resolves after applying the temperature within the advertised Matter bounds.
+ */
+export async function updateShellyColorTemperature(endpoint: MatterbridgeEndpoint, temperature: ShellyDataType, device: ShellyDevice): Promise<void> {
+  if (!isValidNumber(temperature, 2700, 6500) || !endpoint.hasClusterServer(ColorControl)) return;
+
+  const minMireds = endpoint.getAttribute(ColorControl, 'colorTempPhysicalMinMireds');
+  const maxMireds = endpoint.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds');
+  if (minMireds === undefined || maxMireds === undefined) return;
+
+  const colorTemperatureMireds = Math.min(maxMireds, Math.max(minMireds, kelvinToMired(temperature)));
+  endpoint.log.debug(`ColorTemp for ${device.model}: colorTemperature:${temperature} => colorTemperatureMireds:${colorTemperatureMireds}`);
+  await endpoint.setCluster(
+    ColorControl,
+    { colorMode: ColorControl.ColorMode.ColorTemperatureMireds, enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds, colorTemperatureMireds },
+    device.log,
+  );
+}
 
 /**
  * Handles updates from Shelly devices and updates the corresponding Matterbridge endpoint.
@@ -120,34 +144,10 @@ export function shellyUpdateHandler(
       void endpoint?.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
     }, shellyDevice.colorUpdateTimeoutMs).unref();
   }
-  // Update colorTemp gen 1
-  if (isLightComponent(shellyComponent) && property === 'temp' && isValidNumber(value, 2700, 6500)) {
-    const minValue = shellyDevice.model === 'SHBDUO-1' ? 2700 : 3000;
-    const maxValue = 6500;
-    const minMatterTemp = 147;
-    const maxMatterTemp = 500;
-    const matterTemp = Math.max(Math.min(Math.round(((value - minValue) / (maxValue - minValue)) * (minMatterTemp - maxMatterTemp) + maxMatterTemp), maxMatterTemp), minMatterTemp);
-    matterbridgeDevice.log.debug(`ColorTemp for ${shellyDevice.model}: colorTemperature:${value} => colorTemperatureMireds:${matterTemp}`);
-    void endpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'colorTemperatureMireds', matterTemp, shellyDevice.log);
-  }
-  // Update colorTemp gen 2+
-  if (isLightComponent(shellyComponent) && property === 'ct' && isValidNumber(value, 2700, 6500)) {
-    let minValue = 2700;
-    let maxValue = 6500;
-    const range = shellyComponent.getProperty('ct_range')?.value;
-    if (isValidArray(range, 2, 2) && isValidNumber(range[0], 2700, 6500) && isValidNumber(range[1], 2700, 6500)) {
-      minValue = range[0];
-      maxValue = range[1];
-    }
-    const minMatterTemp = 147;
-    const maxMatterTemp = 500;
-    const matterTemp = Math.max(Math.min(Math.round(((value - minValue) / (maxValue - minValue)) * (minMatterTemp - maxMatterTemp) + maxMatterTemp), maxMatterTemp), minMatterTemp);
-    matterbridgeDevice.log.debug(`ColorTemp for ${shellyDevice.model}: colorTemperature:${value} => colorTemperatureMireds:${matterTemp}`);
-    void endpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'colorTemperatureMireds', matterTemp, shellyDevice.log);
+  // Report native color temperature from Gen 1 (temp) and Gen 2+ (ct).
+  // A Gen 1 light in its color profile keeps the hue and saturation mode, as in onConfigure(): its temp update is not reported.
+  if (isLightComponent(shellyComponent) && (property === 'ct' || (property === 'temp' && shellyDevice.profile !== 'color'))) {
+    void updateShellyColorTemperature(endpoint, value, shellyDevice);
   }
   // Update color gen 2+
   if (

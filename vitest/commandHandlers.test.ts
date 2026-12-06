@@ -230,9 +230,12 @@ describe('ShellyPlatform', () => {
     if (!component || !isLightComponent(component)) return;
 
     const endpoint = new MatterbridgeEndpoint(onOffLight, { id: 'CommandHandlerLightTest' }).createDefaultIdentifyClusterServer();
+    const colorTemp = vi.spyOn(component, 'ColorTemp').mockImplementation(() => {});
 
     loggerLogSpy.mockClear();
-    shellyLightCommandHandler(endpoint, component, 'ColorTemp', undefined, undefined, undefined, 300);
+    shellyLightCommandHandler(endpoint, component, 'ColorTemp', undefined, undefined, undefined, 250);
+    shellyLightCommandHandler(endpoint, component, 'ColorTemp', undefined, undefined, undefined, 0);
+    expect(colorTemp).toHaveBeenCalledExactlyOnceWith(4000);
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`ColorTemp(for model ${device.model} range 2700-6500`));
 
     device.destroy();
@@ -553,6 +556,18 @@ describe('ShellyPlatform', () => {
       await light.setAttribute(OnOff, 'onOff', false);
       expect(getFinalOnOff(data(null))).toBe(false);
       expect(getFinalOnOff(data(2))).toBe(true);
+    });
+
+    it('should keep the OnOff state for an unknown OnOff command and for another cluster', async () => {
+      // Every OnOff command of the cluster is handled: the fallback is checked with listener data for a command the cluster does not define
+      const data = (cluster: string, command: string): SubscribeCommandData<unknown, object> =>
+        ({ cluster, command, request: {}, attributes: {}, context: {}, endpoint: light }) as unknown as SubscribeCommandData<unknown, object>;
+      await light.setAttribute(OnOff, 'onOff', true);
+      expect(getFinalOnOff(data('onOff', 'unknownCommand'))).toBe(true);
+      expect(getFinalOnOff(data('colorControl', 'moveToColorTemperature'))).toBe(true);
+      await light.setAttribute(OnOff, 'onOff', false);
+      expect(getFinalOnOff(data('onOff', 'unknownCommand'))).toBe(false);
+      expect(getFinalOnOff(data('colorControl', 'moveToColorTemperature'))).toBe(false);
     });
   });
 
