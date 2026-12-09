@@ -61,7 +61,7 @@ import {
   waterLeakDetector,
 } from 'matterbridge';
 import { AnsiLogger, CYAN, db, debugStringify, dn, er, GREEN, hk, idn, type LogLevel, nf, nt, rs, TimestampFormat, wr, YELLOW, zb } from 'matterbridge/logger';
-import { type AtLeastOne, CommonNumberTag, PowerSourceTag } from 'matterbridge/matter';
+import { type AtLeastOne, CommonNumberTag, ElectricalMeasurementTag, PowerSourceTag } from 'matterbridge/matter';
 import {
   BooleanState,
   BridgedDeviceBasicInformation,
@@ -1152,7 +1152,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         } else if (component.name === 'PowerMeter') {
           const pmComponent = device.getComponent(key);
           if (pmComponent) {
-            const tagList = this.addTagList(component);
+            // For triphase devices (shellypro3em and shelly3em63g3), tag em:0/em:1/em:2/em:3 with the Matter Electrical
+            // Measurement namespace (Ac for the total, AcPhase1/2/3 for phase A/B/C) instead of the generic sibling index
+            const tagList = device.profile === 'triphase' ? this.addPhaseTagList(component) : this.addTagList(component);
             // Add the Matter 1.3 electricalSensor device type with the ElectricalPowerMeasurement and ElectricalEnergyMeasurement clusters
             const child = mbDevice.addChildDeviceTypeWithClusterServer(
               key,
@@ -2155,6 +2157,17 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
     else if (component.index >= 100 && component.index <= 130) number = component.index - 100;
     const semtag = number === undefined ? undefined : Object.values(CommonNumberTag).find((tag) => tag.tag === number);
     return semtag ? [getSemtag(semtag, component.id)] : undefined;
+  }
+
+  // Tag the em:0 (total) and em:1/em:2/em:3 (phase A/B/C) components of a triphase device (shellypro3em and shelly3em63g3)
+  // with the Matter Electrical Measurement namespace, per Device Library § 14.9.6.1 (Electrical Utility Meter Topology)
+  private addPhaseTagList(component: ShellyComponent): Semtag[] | undefined {
+    let tagList: Semtag | undefined;
+    if (component.index === 0) tagList = getSemtag(ElectricalMeasurementTag.Ac, component.id);
+    else if (component.index === 1) tagList = getSemtag(ElectricalMeasurementTag.AcPhase1, component.id);
+    else if (component.index === 2) tagList = getSemtag(ElectricalMeasurementTag.AcPhase2, component.id);
+    else if (component.index === 3) tagList = getSemtag(ElectricalMeasurementTag.AcPhase3, component.id);
+    return tagList ? [tagList] : undefined;
   }
 
   private hasElectricalMeasurements(shelly: ShellyDevice, component: ShellyComponent): boolean {
