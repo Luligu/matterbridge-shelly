@@ -645,9 +645,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         } else if (devicepowerComponent) {
           if (devicepowerComponent.hasProperty('battery') && isValidObject(devicepowerComponent.getValue('battery'), 2)) {
             powerSourceTagList = [getSemtag(PowerSourceTag.Battery)];
-          } else if (devicepowerComponent.hasProperty('external') && isValidObject(devicepowerComponent.getValue('external'), 1)) {
-            const external = devicepowerComponent.getValue('external') as { present: boolean };
-            if (isValidBoolean(external.present) && external.present) powerSourceTagList = [getSemtag(PowerSourceTag.Grid)];
+          } else {
+            // No battery reported: the device has no power source other than the grid (e.g. shellywalldisplay), regardless of the transient external.present value
+            powerSourceTagList = [getSemtag(PowerSourceTag.Grid)];
           }
         } else {
           powerSourceTagList = [getSemtag(PowerSourceTag.Grid)];
@@ -696,11 +696,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
                 battery.V * 1000,
               );
             }
-          } else if (devicepowerComponent.hasProperty('external') && isValidObject(devicepowerComponent.getValue('external'), 1)) {
-            const external = devicepowerComponent.getValue('external') as { present: boolean };
-            if (isValidBoolean(external.present) && external.present) {
-              mbDevice.createDefaultPowerSourceWiredClusterServer();
-            }
+          } else {
+            // No battery reported: the device has no power source other than the grid (e.g. shellywalldisplay), regardless of the transient external.present value
+            mbDevice.createDefaultPowerSourceWiredClusterServer();
           }
           devicepowerComponent.on('update', (component: string, property: string, value: ShellyDataType) => {
             shellyUpdateHandler(this, mbDevice, device, component, property, value, 'PowerSource');
