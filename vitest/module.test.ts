@@ -209,8 +209,8 @@ describe('ShellyPlatform', () => {
     shellyPlatform.config.entityBlackList = []; // First run turn off entity black list
   });
 
-  it('should throw because of version', () => {
-    expect(() => new ShellyPlatform({ ...matterbridge, matterbridgeVersion: '1.5.4' }, log, mockConfig as any)).toThrow();
+  it('should reject Matterbridge versions below 3.11.7', () => {
+    expect(() => new ShellyPlatform({ ...matterbridge, matterbridgeVersion: '3.11.6' }, log, mockConfig)).toThrow('This plugin requires Matterbridge version >= "3.11.7".');
   });
 
   it('should call onStart with reason and start mDNS', async () => {

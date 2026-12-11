@@ -184,10 +184,10 @@ describe('LnmServer', () => {
     const error = vi.fn();
     server.on('error', error);
     const multicast = listener(server);
-    const joined = multicast.joinedInterfaces;
-    multicast.joinedInterfaces = [];
+    const joined = multicast.joinedInterfacesAddress;
+    multicast.joinedInterfacesAddress = [];
     multicast.emit('ready', { address: '0.0.0.0', family: 'IPv4', port: 0 });
-    multicast.joinedInterfaces = joined;
+    multicast.joinedInterfacesAddress = joined;
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ message: 'Unable to join LNM multicast group 239.255.82.83' }));
     expect(server.isListening).toBe(false);
   });
