@@ -590,8 +590,9 @@ describe('ShellyPlatform', () => {
           : file === 'shelly1-34945472A643.json'
             ? ([['meter:0', undefined]] as const)
             : [];
+      const em0 = endpoint.getChildEndpointById('em:0');
       for (const [id, labels] of meterLabels) {
-        const meter = endpoint.getChildEndpointById(id);
+        const meter = device.profile === 'triphase' && id !== 'em:0' ? em0?.getChildEndpointById(id) : endpoint.getChildEndpointById(id);
         expect(meter).toBeDefined();
         expect(meter?.hasClusterServer(PowerSource)).toBe(false);
         expect(meter?.getAttribute('descriptor', 'tagList') ?? []).not.toContainEqual(expect.objectContaining({ namespaceId: PowerSourceTag.Grid.namespaceId }));

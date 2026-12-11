@@ -1155,8 +1155,11 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             // For triphase devices (shellypro3em and shelly3em63g3), tag em:0/em:1/em:2/em:3 with the Matter Electrical
             // Measurement namespace (Ac for the total, AcPhase1/2/3 for phase A/B/C) instead of the generic sibling index
             const tagList = device.profile === 'triphase' ? this.addPhaseTagList(component) : this.addTagList(component);
+            // For triphase devices, nest the phase endpoints em:1/em:2/em:3 under the total endpoint em:0, per Device Library § 14.9.6.1 (figure 31):
+            // em:0 keeps the Tree Topology and its PartsList lists the three phases, so the total measures itself and its phases (not the whole bridge node)
+            const parent = device.profile === 'triphase' && key !== 'em:0' ? (mbDevice.getChildEndpointById('em:0') ?? mbDevice) : mbDevice;
             // Add the Matter 1.3 electricalSensor device type with the ElectricalPowerMeasurement and ElectricalEnergyMeasurement clusters
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(
+            const child = parent.addChildDeviceTypeWithClusterServer(
               key,
               [electricalSensor],
               [ElectricalPowerMeasurement.id, ElectricalEnergyMeasurement.id],
