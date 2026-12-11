@@ -220,7 +220,7 @@ describe('CoIoT command', () => {
 
     try {
       expect(COIOT_MONITOR_HELP).toContain('--request [seconds]');
-      socket.joinedInterfaces = ['192.168.1.10'];
+      socket.joinedInterfacesAddress = ['192.168.1.10'];
       socket.emit('ready', { address: '0.0.0.0', family: 'IPv4', port: COAP_MULTICAST_PORT });
       expect(sendRequest).toHaveBeenCalledTimes(2);
       expect(sendRequest.mock.calls[0][1].map(({ value }) => value.toString())).toEqual(['cit', 's']);

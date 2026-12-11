@@ -36,7 +36,7 @@ If you like this project and find it useful, please consider giving it a star on
 
 ### Breaking changes
 
-- [matterbridge]: Require matterbridge v.3.11.6.
+- [matterbridge]: Require matterbridge v.3.11.7 and use its updated multicast interface API.
 
 ### Added
 

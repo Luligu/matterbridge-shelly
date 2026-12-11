@@ -232,7 +232,7 @@ export function runCoiotMonitor(argv: string[]): CoapMonitor | undefined {
   socket.on('error', onError);
   // Registered before CoapMonitor.start(), so it runs before the monitor sends any request.
   socket.once('ready', () => {
-    if (socket.joinedInterfaces.length === 0) {
+    if (socket.joinedInterfacesAddress.length === 0) {
       if (values.interface !== undefined) {
         onError(new Error(`Unable to join CoAP multicast group ${COAP_MULTICAST_IPV4_ADDRESS} on ${values.interface}`));
         return;
