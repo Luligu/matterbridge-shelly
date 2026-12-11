@@ -275,7 +275,7 @@ export class LnmServer extends EventEmitter<LnmServerEvents> {
 
     multicast.on('ready', () => {
       if (this.multicast !== multicast || this.#isStopping) return;
-      if (multicast.joinedInterfaces.length === 0) {
+      if (multicast.joinedInterfacesAddress.length === 0) {
         this.#isListening = false;
         const error = new Error(`Unable to join LNM multicast group ${this.address}`);
         this.log.error(error.message);
