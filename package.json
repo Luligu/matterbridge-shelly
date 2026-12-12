@@ -80,12 +80,11 @@
     "git": false,
     "version": false,
     "publish": false,
-    "workflow": "dev",
     "coverage": {
       "lines": 90,
-      "functions": 80,
-      "branches": 80,
-      "statements": 80
+      "functions": 90,
+      "branches": 90,
+      "statements": 90
     },
     "ignore": {
       "git": [
@@ -115,7 +114,7 @@
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:verbose": "vitest run --reporter verbose",
-    "test:coverage": "vitest run --coverage --coverage.thresholds.statements=80 --coverage.thresholds.branches=80 --coverage.thresholds.lines=90 --coverage.thresholds.functions=80",
+    "test:coverage": "vitest run --coverage --coverage.thresholds.statements=90 --coverage.thresholds.branches=90 --coverage.thresholds.lines=90 --coverage.thresholds.functions=90",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",

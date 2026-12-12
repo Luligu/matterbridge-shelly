@@ -56,6 +56,8 @@ If you like this project and find it useful, please consider giving it a star on
 
 ### Changed
 
+- [helpers]: Remove the local HSV, hsvColorToRgbColor and rgbColorToHsvColor copies and import them from `matterbridge/utils`, now that Matterbridge 3.11.7 is required.
+- [module]: Remove the `Math.max(currentY, 1)` guard before `xyColorToRgbColor`, since Matterbridge 3.11.7 clamps `y = 0` itself.
 - [coiot]: Use Matterbridge CoAP for Shelly Gen 1 CoIoT updates and queries, and rename `CoapServer` to `CoiotServer`.
 - [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
 - [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
