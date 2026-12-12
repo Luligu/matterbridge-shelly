@@ -56,11 +56,13 @@ If you like this project and find it useful, please consider giving it a star on
 
 ### Changed
 
+- [helpers]: Remove the local HSV, hsvColorToRgbColor and rgbColorToHsvColor copies and import them from `matterbridge/utils`, now that Matterbridge 3.11.7 is required.
+- [module]: Remove the `Math.max(currentY, 1)` guard before `xyColorToRgbColor`, since Matterbridge 3.11.7 clamps `y = 0` itself.
 - [coiot]: Use Matterbridge CoAP for Shelly Gen 1 CoIoT updates and queries, and rename `CoapServer` to `CoiotServer`.
 - [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
 - [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
 - [package]: Remove the `multicast-dns` and `@types/multicast-dns` dependencies.
-- [agents]: Update `AGENTS.md` to v.1.0.15.
+- [agents]: Update `AGENTS.md` to v.1.0.16.
 - [package]: Bump `oxfmt` to v.0.82.0.
 - [package]: Bump `oxlint` to v.1.97.0.
 - [agents]: Update `.agents/README.md` to v.1.0.8.
@@ -89,6 +91,8 @@ If you like this project and find it useful, please consider giving it a star on
 - [light]: A color command sent at once cancels a pending debounced `moveToHue` or `moveToSaturation`, which overwrote it 500 ms later.
 - [light]: Set EnhancedColorMode with ColorMode when the Shelly reports a color (Matter 1.6.1 § 3.2.7.13).
 - [powerMeter]: Nest the phase endpoints `em:1`, `em:2` and `em:3` of the triphase devices (Pro 3EM and 3EM-63 Gen3) under the total endpoint `em:0`, per the Device Library § 14.9.6.1 (figure 31): `em:0` keeps the Tree Topology and its PartsList lists the three phases, so the total measures itself and its phases. Node Topology would claim the total measures the whole bridge node.
+- [test]: Send multicast test datagrams over loopback (`127.0.0.1`) in `coiotServer.test.ts` and `lnmServer.test.ts` and handle send errors cleanly, fixing macOS CI `EHOSTUNREACH` failures (https://github.com/Luligu/matterbridge-shelly/issues/221). Thanks to https://github.com/lboue.
+- [test]: Raise `beforeAll`/`afterAll` hook timeouts to 30 s in `module.test.ts` and `updateHandler.test.ts`, and await both tilt attributes with `vi.waitFor()` in `module.test.ts`.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 

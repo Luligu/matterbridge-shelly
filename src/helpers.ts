@@ -21,7 +21,7 @@
  * limitations under the License.
  */
 
-import { isValidArray, isValidNumber, type RGB } from 'matterbridge/utils';
+import { hsvColorToRgbColor, isValidArray, isValidNumber, type RGB, rgbColorToHsvColor } from 'matterbridge/utils';
 
 import type { ShellyComponent } from './shellyComponent.js';
 
@@ -63,84 +63,6 @@ export function matterToShelly(level: number): number {
  */
 export function shellyToMatter(brightness: number): number {
   return Math.max(Math.min(Math.round((brightness / 100) * 254), 254), 1);
-}
-
-// TODO: remove HSV, hsvColorToRgbColor and rgbColorToHsvColor (copies of matterbridge/utils 3.11.7) and import them from 'matterbridge/utils' as soon as Matterbridge 3.11.7 is required.
-
-/**
- * A color in the HSV color space, the model Matter recommends for the ColorControl hue and saturation (the value is left to LevelControl).
- * Matter also allows device specific RGB and white color points, so a device can interpret them differently.
- */
-export interface HSV {
-  /** The hue in degrees (0-360). */
-  h: number;
-  /** The saturation in percent (0-100): 0 is white, 100 is fully saturated. */
-  s: number;
-  /** The value (brightness) in percent (0-100). */
-  v: number;
-}
-
-/**
- * Converts from HSV to RGB color space.
- *
- * Matter recommends interpreting the ColorControl hue and saturation as HSV: use value 100 and leave the brightness to LevelControl.
- * The hue wraps around (360 and -120 are the same as 0 and 240), saturation and value are clamped to 0-100,
- * and a non-finite hue, saturation or value (NaN, Infinity) returns black.
- * The channels are rounded to nearest with exact halves rounded up (25.5 is 26), as exact arithmetic gives.
- *
- * @param {number} hue - The hue value (0-360).
- * @param {number} saturation - The saturation value (0-100).
- * @param {number} [value] - The value (0-100). Defaults to 100.
- * @returns {RGB} An object containing the RGB values (0-255).
- */
-export function hsvColorToRgbColor(hue: number, saturation: number, value: number = 100): RGB {
-  // Non-finite input (NaN, Infinity) has no color: return black, as xyColorToRgbColor does
-  if (!Number.isFinite(hue) || !Number.isFinite(saturation) || !Number.isFinite(value)) return { r: 0, g: 0, b: 0 };
-  const h = (((hue % 360) + 360) % 360) / 60;
-  const s = Math.min(Math.max(saturation, 0), 100) / 100;
-  const v = Math.min(Math.max(value, 0), 100) / 100;
-  const sector = Math.floor(h);
-  const f = h - sector;
-  const max = 255 * v;
-  const p = 255 * v * (1 - s);
-  const q = 255 * v * (1 - s * f);
-  const t = 255 * v * (1 - s * (1 - f));
-  const sectors = [
-    [max, t, p],
-    [q, max, p],
-    [p, max, t],
-    [p, q, max],
-    [t, p, max],
-    [max, p, q],
-  ];
-  const [r, g, b] = sectors[sector];
-  // Floating point can land an exact half just below it (1 - 0.9 is 0.09999999999999998, so 25.5 becomes 25.499999999999996):
-  // add a tiny epsilon before rounding, far below the precision of any real input, so exact halves round up
-  const round = (channel: number): number => Math.round(channel + 1e-9);
-  return { r: round(r), g: round(g), b: round(b) };
-}
-
-/**
- * Converts from RGB to HSV color space.
- *
- * The values are not rounded, so a caller can scale them to the Matter 0-254 range without losing precision.
- *
- * @param {RGB} rgb - The RGB color object.
- * @returns {HSV} An object containing the hue (0-360), saturation (0-100) and value (0-100).
- */
-export function rgbColorToHsvColor(rgb: RGB): HSV {
-  const r = rgb.r / 255;
-  const g = rgb.g / 255;
-  const b = rgb.b / 255;
-  const max = Math.max(r, g, b);
-  const d = max - Math.min(r, g, b);
-  let h = 0;
-  if (d !== 0) {
-    if (max === r) h = ((g - b) / d + 6) % 6;
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-  }
-  return { h: h * 60, s: max === 0 ? 0 : (d / max) * 100, v: max * 100 };
 }
 
 /**

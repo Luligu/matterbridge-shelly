@@ -1010,9 +1010,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               clearPendingColor();
               // v8 ignore next - the Xy feature is checked with hasXy
               if (currentX === undefined || currentY === undefined) return;
-              // TODO: remove Math.max(currentY, 1) as soon as Matterbridge 3.11.7 is required (its xyColorToRgbColor clamps y = 0).
-              // The xy to RGB conversion divides by y: CurrentY 0 (i.e. a move to the attribute limit) is converted as 1 to avoid an invalid blue channel
-              const rgb = xyColorToRgbColor(currentX / 65536, Math.max(currentY, 1) / 65536);
+              const rgb = xyColorToRgbColor(currentX / 65536, currentY / 65536);
               shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
             };
             // Sends the current color of the active color mode: the attributes of the other modes can be stale (i.e. CurrentX and CurrentY after a Shelly color update)
