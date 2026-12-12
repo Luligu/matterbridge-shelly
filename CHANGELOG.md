@@ -90,6 +90,8 @@ If you like this project and find it useful, please consider giving it a star on
 - [light]: `moveColor` with both rates zero sends the color of the active color mode: in hue and saturation mode it sent the stale CurrentX and CurrentY.
 - [light]: A color command sent at once cancels a pending debounced `moveToHue` or `moveToSaturation`, which overwrote it 500 ms later.
 - [light]: Set EnhancedColorMode with ColorMode when the Shelly reports a color (Matter 1.6.1 § 3.2.7.13).
+- [test]: Send multicast test datagrams over loopback (`127.0.0.1`) in `coiotServer.test.ts` and `lnmServer.test.ts` and handle send errors cleanly, fixing macOS CI `EHOSTUNREACH` failures (https://github.com/Luligu/matterbridge-shelly/issues/221). Thanks to https://github.com/lboue.
+- [test]: Raise `beforeAll`/`afterAll` hook timeouts to 30 s in `module.test.ts` and `updateHandler.test.ts`, and await both tilt attributes with `vi.waitFor()` in `module.test.ts`.
 
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
