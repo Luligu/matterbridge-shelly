@@ -62,7 +62,7 @@ If you like this project and find it useful, please consider giving it a star on
 - [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
 - [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
 - [package]: Remove the `multicast-dns` and `@types/multicast-dns` dependencies.
-- [agents]: Update `AGENTS.md` to v.1.0.15.
+- [agents]: Update `AGENTS.md` to v.1.0.16.
 - [package]: Bump `oxfmt` to v.0.82.0.
 - [package]: Bump `oxlint` to v.1.97.0.
 - [agents]: Update `.agents/README.md` to v.1.0.8.
