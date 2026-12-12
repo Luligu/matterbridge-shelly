@@ -166,7 +166,7 @@ describe('ShellyPlatform', () => {
     await createServerNode(MATTER_PORT);
     if (!MATTER_CREATE_ONLY) await startServerNode();
     matterbridge = getMatterbridge();
-  });
+  }, 30000);
 
   beforeEach(async () => {
     // Clear all mocks before each test
@@ -185,7 +185,7 @@ describe('ShellyPlatform', () => {
     await destroyTestEnvironment();
     // Restore all mocks
     vi.restoreAllMocks();
-  });
+  }, 30000);
 
   it('should return an instance of ShellyPlatform', async () => {
     const platform = initializePlugin(matterbridge, log, mockConfig);
@@ -1842,19 +1842,22 @@ describe('ShellyPlatform', () => {
     // Matter uses 10000 = fully closed   0 = fully opened
     // Shelly uses 0 = fully closed   100 = fully opened
     shelly.wsServer.emit('wssupdate', shelly2PMGen3.id, { 'cover:0': { slat_pos: 0 } }); // Slats fully closed
-    await flushAsync();
-    expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(10000);
-    expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(10000);
+    await vi.waitFor(() => {
+      expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(10000);
+      expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(10000);
+    });
 
     shelly.wsServer.emit('wssupdate', shelly2PMGen3.id, { 'cover:0': { slat_pos: 50 } });
-    await flushAsync();
-    expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(5000);
-    expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(5000);
+    await vi.waitFor(() => {
+      expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(5000);
+      expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(5000);
+    });
 
     shelly.wsServer.emit('wssupdate', shelly2PMGen3.id, { 'cover:0': { slat_pos: 100 } }); // Slats fully open
-    await flushAsync();
-    expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(0);
-    expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(0);
+    await vi.waitFor(() => {
+      expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(0);
+      expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(0);
+    });
 
     // Test commands for cover tilt from Matter to Shelly
     const fetch = vi.mocked(shellyFetch).mockImplementation(async () => {

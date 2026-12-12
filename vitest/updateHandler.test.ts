@@ -125,7 +125,7 @@ describe('ShellyPlatform', () => {
     await createServerNode(MATTER_PORT);
     if (!MATTER_CREATE_ONLY) await startServerNode();
     matterbridge = getMatterbridge();
-  });
+  }, 30000);
 
   beforeEach(async () => {
     // Clear all mocks before each test
@@ -144,7 +144,7 @@ describe('ShellyPlatform', () => {
     await destroyTestEnvironment();
     // Restore all mocks
     vi.restoreAllMocks();
-  });
+  }, 30000);
 
   it('should initialize platform with config name and version', () => {
     shellyPlatform = new ShellyPlatform(matterbridge, log, mockConfig);
