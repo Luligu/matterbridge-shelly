@@ -1334,22 +1334,22 @@ describe('Coap scanner', () => {
       payload: Buffer.from(JSON.stringify({ G: [[0, 3108, 1]] })),
     };
 
+    const send = async (data: Buffer, address: string): Promise<void> =>
+      new Promise((resolve, reject) => {
+        peer.send(data, address, port, (error) => (error ? reject(error) : resolve()));
+      });
+
     try {
-      // The listener joins the multicast group on the external interfaces only: send the multicast packet from the first external IPv4 address
-      const externalAddress = peer.getIpv4InterfaceAddress();
-      if (!externalAddress) throw new Error('No external IPv4 address');
-      peer.socket.setMulticastInterface(externalAddress);
+      // The listener joins the multicast group on loopback as well as external interfaces: send the multicast packet over loopback
+      peer.socket.setMulticastInterface('127.0.0.1');
+      peer.socket.setMulticastLoopback(true);
       await coapServer.registerDevice('127.0.0.1', 'shellydw2-483FDA825476', true);
-      await coapServer.registerDevice(externalAddress, 'shellydw2-483FDA825476', true);
-      peer.send(Buffer.from([0]), '127.0.0.1', port);
-      peer.send(peer.encodeCoapMessage({ ...packet, code: 1 }), '127.0.0.1', port);
-      for (const [address, host] of [
-        ['127.0.0.1', '127.0.0.1'],
-        [COAP_MULTICAST_IPV4_ADDRESS, externalAddress],
-      ]) {
+      await send(Buffer.from([0]), '127.0.0.1');
+      await send(peer.encodeCoapMessage({ ...packet, code: 1 }), '127.0.0.1');
+      for (const address of ['127.0.0.1', COAP_MULTICAST_IPV4_ADDRESS]) {
         const status = once(coapServer, 'coapupdate');
-        peer.send(peer.encodeCoapMessage(packet), address, port);
-        await expect(status).resolves.toEqual([host, { sensor: { contact_open: true } }]);
+        await send(peer.encodeCoapMessage(packet), address);
+        await expect(status).resolves.toEqual(['127.0.0.1', { sensor: { contact_open: true } }]);
       }
       expect(parseShellyMessageSpy).toHaveBeenCalledTimes(2);
       expect(parseShellyMessageSpy).toHaveBeenCalledWith(
