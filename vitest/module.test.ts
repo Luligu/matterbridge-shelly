@@ -638,6 +638,39 @@ describe('ShellyPlatform', () => {
     }
   });
 
+  it.each([
+    { case: 'missing', external: undefined },
+    { case: 'present false', external: { present: false } },
+    { case: 'invalid', external: 'unknown' },
+    { case: 'present true', external: { present: true } },
+  ])('should tag Grid and add a wired PowerSource when devicepower:0 has no battery and external is $case', async ({ case: externalCase, external }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellywalldisplay-00082261E102.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} grid fallback ${externalCase}`;
+    const devicepower = device.getComponent('devicepower:0');
+    expect(devicepower).toBeDefined();
+    if (!devicepower) return;
+    expect(devicepower.hasProperty('battery')).toBe(false);
+    if (external === undefined) (devicepower as any)._properties.delete('external');
+    else devicepower.setValue('external', external);
+    expect(devicepower.hasProperty('external')).toBe(external !== undefined);
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint).toBeDefined();
+      if (!endpoint) return;
+      // With no battery the grid is the only power source, whatever the transient external.present value
+      expect(endpoint.getAttribute('descriptor', 'tagList')).toEqual([expect.objectContaining({ namespaceId: PowerSourceTag.Grid.namespaceId, tag: PowerSourceTag.Grid.tag })]);
+      expect(endpoint.hasClusterServer(PowerSource)).toBe(true);
+      expect(featuresFor(endpoint, 'powerSource')).toEqual(expect.objectContaining({ wired: true, battery: false }));
+    } finally {
+      cleanup();
+      device.destroy();
+    }
+  });
+
   test('should handle Matterbridge registration failure for an added device', async () => {
     const device = await ShellyDevice.create(shelly, (shellyPlatform as any).log, path.join('src', 'mock', 'shelly1-34945472A643.json'));
     expect(device).toBeDefined();
