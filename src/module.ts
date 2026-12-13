@@ -1152,10 +1152,10 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (pmComponent) {
             // For triphase devices (shellypro3em and shelly3em63g3), tag em:0/em:1/em:2/em:3 with the Matter Electrical
             // Measurement namespace (Ac for the total, AcPhase1/2/3 for phase A/B/C) instead of the generic sibling index
-            const tagList = device.profile === 'triphase' ? this.addPhaseTagList(component) : this.addTagList(component);
+            const tagList = device.profile === 'triphase' && key.startsWith('em:') ? this.addPhaseTagList(component) : this.addTagList(component);
             // For triphase devices, nest the phase endpoints em:1/em:2/em:3 under the total endpoint em:0, per Device Library § 14.9.6.1 (figure 31):
             // em:0 keeps the Tree Topology and its PartsList lists the three phases, so the total measures itself and its phases (not the whole bridge node)
-            const parent = device.profile === 'triphase' && key !== 'em:0' ? (mbDevice.getChildEndpointById('em:0') ?? mbDevice) : mbDevice;
+            const parent = device.profile === 'triphase' && key.startsWith('em:') && key !== 'em:0' ? (mbDevice.getChildEndpointById('em:0') ?? mbDevice) : mbDevice;
             // Add the Matter 1.3 electricalSensor device type with the ElectricalPowerMeasurement and ElectricalEnergyMeasurement clusters
             const child = parent.addChildDeviceTypeWithClusterServer(
               key,
@@ -2162,12 +2162,13 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
 
   // Tag the em:0 (total) and em:1/em:2/em:3 (phase A/B/C) components of a triphase device (shellypro3em and shelly3em63g3)
   // with the Matter Electrical Measurement namespace, per Device Library § 14.9.6.1 (Electrical Utility Meter Topology)
+  // The standard tags describe themselves, so they carry no Label (Matter 1.6.1 Core § 7.19.2.46)
   private addPhaseTagList(component: ShellyComponent): Semtag[] | undefined {
     let tagList: Semtag | undefined;
-    if (component.index === 0) tagList = getSemtag(ElectricalMeasurementTag.Ac, component.id);
-    else if (component.index === 1) tagList = getSemtag(ElectricalMeasurementTag.AcPhase1, component.id);
-    else if (component.index === 2) tagList = getSemtag(ElectricalMeasurementTag.AcPhase2, component.id);
-    else if (component.index === 3) tagList = getSemtag(ElectricalMeasurementTag.AcPhase3, component.id);
+    if (component.index === 0) tagList = getSemtag(ElectricalMeasurementTag.Ac);
+    else if (component.index === 1) tagList = getSemtag(ElectricalMeasurementTag.AcPhase1);
+    else if (component.index === 2) tagList = getSemtag(ElectricalMeasurementTag.AcPhase2);
+    else if (component.index === 3) tagList = getSemtag(ElectricalMeasurementTag.AcPhase3);
     return tagList ? [tagList] : undefined;
   }
 

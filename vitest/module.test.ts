@@ -591,18 +591,19 @@ describe('ShellyPlatform', () => {
             ? ([['meter:0', undefined]] as const)
             : [];
       const em0 = endpoint.getChildEndpointById('em:0');
-      // A triphase device tags em:0 (total) with Ac and em:1/em:2/em:3 (phase A/B/C) with AcPhase1/2/3 of the Electrical Measurement namespace
+      // A triphase device tags em:0 (total) with Ac and em:1/em:2/em:3 (phase A/B/C) with AcPhase1/2/3 of the Electrical Measurement namespace, without Label
       const phaseTags =
         device.profile === 'triphase'
           ? ([
-              [em0, 'em:0', ElectricalMeasurementTag.Ac],
-              [em0?.getChildEndpointById('em:1'), 'em:1', ElectricalMeasurementTag.AcPhase1],
-              [em0?.getChildEndpointById('em:2'), 'em:2', ElectricalMeasurementTag.AcPhase2],
-              [em0?.getChildEndpointById('em:3'), 'em:3', ElectricalMeasurementTag.AcPhase3],
+              [em0, ElectricalMeasurementTag.Ac],
+              [em0?.getChildEndpointById('em:1'), ElectricalMeasurementTag.AcPhase1],
+              [em0?.getChildEndpointById('em:2'), ElectricalMeasurementTag.AcPhase2],
+              [em0?.getChildEndpointById('em:3'), ElectricalMeasurementTag.AcPhase3],
             ] as const)
           : [];
-      for (const [meter, id, phaseTag] of phaseTags) {
-        expect(meter?.getAttribute('descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: phaseTag.namespaceId, tag: phaseTag.tag, label: id }]);
+      for (const [meter, phaseTag] of phaseTags) {
+        // The standard Electrical Measurement tags describe themselves, so they carry no Label (Matter 1.6.1 Core § 7.19.2.46)
+        expect(meter?.getAttribute('descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: phaseTag.namespaceId, tag: phaseTag.tag }]);
       }
       for (const [id, labels] of meterLabels) {
         const meter = device.profile === 'triphase' && id !== 'em:0' ? em0?.getChildEndpointById(id) : endpoint.getChildEndpointById(id);
