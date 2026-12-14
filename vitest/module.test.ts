@@ -11,7 +11,7 @@ const NAME = 'Platform';
 const MATTER_PORT = 6000;
 const MATTER_CREATE_ONLY = false;
 
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
@@ -65,6 +65,14 @@ import { ShellyDevice } from '../src/shellyDevice.js';
 import { shellyFetch } from '../src/shellyFetch.js';
 import { WsClient } from '../src/wsClient.js';
 import { WsServer } from '../src/wsServer.js';
+
+// matterbridge >= 3.11.8 requires the IndexBehavior ('index' cluster server) on every endpoint with the BridgedNode device type.
+// TODO: remove this version check when the plugin requires matterbridge >= 3.11.8.
+// Read the installed matterbridge version so the expected cluster name lists include 'index' only when it is present.
+const installedMatterbridgeVersion: string = JSON.parse(readFileSync(new URL('../node_modules/matterbridge/package.json', import.meta.url), 'utf-8')).version;
+const expectIndexClusterServer = installedMatterbridgeVersion !== '3.11.7';
+// Prepends the 'index' cluster server right after 'descriptor' when the installed matterbridge has the IndexBehavior.
+const expectedClusterNames = (names: string[]): string[] => (expectIndexClusterServer ? ['descriptor', 'index', ...names.slice(1)] : names);
 
 // Setup the test environment
 await setupTest(NAME, false);
@@ -449,7 +457,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(device.getChildEndpoints()).toHaveLength(3);
     expect(device.getChildEndpointById('relay:0')).toBeDefined();
     expect(device.getChildEndpointById('relay:0')?.hasClusterServer(Descriptor)).toBeTruthy();
@@ -667,7 +675,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(device.getChildEndpoints()).toHaveLength(2);
     expect(device.getChildEndpointById('temperature')).toBeDefined();
     expect(device.getChildEndpointById('temperature')?.hasClusterServer(Descriptor)).toBeTruthy();
@@ -774,7 +782,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(featuresFor(device, 'powerSource').wired).toBe(true);
 
     expect(device.getChildEndpoints()).toHaveLength(7);
@@ -1118,7 +1126,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(featuresFor(device, 'powerSource')).toEqual({
       battery: false,
       rechargeable: false,
@@ -1669,7 +1677,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(featuresFor(device, 'powerSource').wired).toBe(true);
 
     expect(device.getChildEndpoints()).toHaveLength(1);
