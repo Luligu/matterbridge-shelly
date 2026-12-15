@@ -507,7 +507,7 @@ describe('ShellyPlatform', () => {
 
       captured.length = 0;
       // The step needs the CurrentLevel to add the StepSize: the command fails and is not emitted
-      await expect(light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepUp, 10, 0, false))).rejects.toThrow('The currentLevel value is null');
+      await expect(light.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(StepUp, 10, 0, false))).rejects.toThrow(/currentLevel (value )?is null/i);
       expect(captured).toEqual([]);
       expect(light.getAttribute(OnOff, 'onOff')).toBe(false);
       expect(light.getAttribute(LevelControl, 'currentLevel')).toBeNull();
