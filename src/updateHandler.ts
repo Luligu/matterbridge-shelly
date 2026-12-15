@@ -75,6 +75,22 @@ export async function updateShellyColorTemperature(endpoint: MatterbridgeEndpoin
 }
 
 /**
+ * Find a child endpoint by id at any depth below the device, so nested endpoints (the triphase em:1/em:2/em:3 phases under em:0) are found too.
+ *
+ * @param {MatterbridgeEndpoint} endpoint - The endpoint whose descendants are searched.
+ * @param {string} id - The id of the child endpoint to find.
+ * @returns {MatterbridgeEndpoint | undefined} The first matching descendant, or undefined when none matches.
+ */
+export function findChildEndpointById(endpoint: MatterbridgeEndpoint, id: string): MatterbridgeEndpoint | undefined {
+  for (const child of endpoint.getChildEndpoints()) {
+    if (child.id === id) return child;
+    const nested = findChildEndpointById(child, id);
+    if (nested) return nested;
+  }
+  return undefined;
+}
+
+/**
  * Handles updates from Shelly devices and updates the corresponding Matterbridge endpoint.
  *
  * @param {ShellyPlatform} platform - The Shelly platform instance.
@@ -97,8 +113,8 @@ export function shellyUpdateHandler(
 ): void {
   let endpoint: MatterbridgeEndpoint | undefined;
   if (endpointName === 'PowerSource') endpoint = matterbridgeDevice;
-  endpoint ??= matterbridgeDevice.getChildEndpointById(endpointName ?? component);
-  endpoint ??= matterbridgeDevice.getChildEndpointById(component.replace(':', ''));
+  endpoint ??= findChildEndpointById(matterbridgeDevice, endpointName ?? component);
+  endpoint ??= findChildEndpointById(matterbridgeDevice, component.replace(':', ''));
   if (!endpoint) {
     shellyDevice.log.debug(`shellyUpdateHandler error: endpoint ${component} not found for shelly device ${dn}${shellyDevice?.id}${db}`);
     return;
@@ -401,9 +417,9 @@ export function shellyUpdateHandler(
       if (property === 'total_act_ret') property = 'total_act_ret_energy';
       // Set the voltage, current, active power and energy for phase A, B and C for triphase devices
       if (property.startsWith('a_') || property.startsWith('b_') || property.startsWith('c_')) {
-        if (property.startsWith('a_')) endpoint = matterbridgeDevice.getChildEndpointById('em:1');
-        if (property.startsWith('b_')) endpoint = matterbridgeDevice.getChildEndpointById('em:2');
-        if (property.startsWith('c_')) endpoint = matterbridgeDevice.getChildEndpointById('em:3');
+        if (property.startsWith('a_')) endpoint = findChildEndpointById(matterbridgeDevice, 'em:1');
+        if (property.startsWith('b_')) endpoint = findChildEndpointById(matterbridgeDevice, 'em:2');
+        if (property.startsWith('c_')) endpoint = findChildEndpointById(matterbridgeDevice, 'em:3');
         /* v8 ignore next cause is just a safety check, it should never happen that endpoint is not found */
         if (!endpoint) {
           shellyDevice.log.debug(`****shellyUpdateHandler error: endpoint not found for triphase shelly device ${dn}${shellyDevice?.id}${db}`);

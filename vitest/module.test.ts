@@ -16,7 +16,7 @@ import path from 'node:path';
 
 import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, er, GREEN, hk, idn, LogLevel, nf, or, rs, wr, YELLOW, zb } from 'matterbridge/logger';
-import { PowerSourceTag } from 'matterbridge/matter';
+import { ElectricalMeasurementTag, PowerSourceTag } from 'matterbridge/matter';
 import { OnOffBehavior, RelativeHumidityMeasurementBehavior, TemperatureMeasurementBehavior } from 'matterbridge/matter/behaviors';
 import {
   Binding,
@@ -598,8 +598,23 @@ describe('ShellyPlatform', () => {
           : file === 'shelly1-34945472A643.json'
             ? ([['meter:0', undefined]] as const)
             : [];
+      const em0 = endpoint.getChildEndpointById('em:0');
+      // A triphase device tags em:0 (total) with Ac and em:1/em:2/em:3 (phase A/B/C) with AcPhase1/2/3 of the Electrical Measurement namespace, without Label
+      const phaseTags =
+        device.profile === 'triphase'
+          ? ([
+              [em0, ElectricalMeasurementTag.Ac],
+              [em0?.getChildEndpointById('em:1'), ElectricalMeasurementTag.AcPhase1],
+              [em0?.getChildEndpointById('em:2'), ElectricalMeasurementTag.AcPhase2],
+              [em0?.getChildEndpointById('em:3'), ElectricalMeasurementTag.AcPhase3],
+            ] as const)
+          : [];
+      for (const [meter, phaseTag] of phaseTags) {
+        // The standard Electrical Measurement tags describe themselves, so they carry no Label (Matter 1.6.1 Core § 7.19.2.46)
+        expect(meter?.getAttribute('descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: phaseTag.namespaceId, tag: phaseTag.tag }]);
+      }
       for (const [id, labels] of meterLabels) {
-        const meter = endpoint.getChildEndpointById(id);
+        const meter = device.profile === 'triphase' && id !== 'em:0' ? em0?.getChildEndpointById(id) : endpoint.getChildEndpointById(id);
         expect(meter).toBeDefined();
         expect(meter?.hasClusterServer(PowerSource)).toBe(false);
         expect(meter?.getAttribute('descriptor', 'tagList') ?? []).not.toContainEqual(expect.objectContaining({ namespaceId: PowerSourceTag.Grid.namespaceId }));
@@ -626,6 +641,39 @@ describe('ShellyPlatform', () => {
       );
     } finally {
       shellyPlatform.config.entityBlackList = previousBlacklist;
+      cleanup();
+      device.destroy();
+    }
+  });
+
+  it.each([
+    { case: 'missing', external: undefined },
+    { case: 'present false', external: { present: false } },
+    { case: 'invalid', external: 'unknown' },
+    { case: 'present true', external: { present: true } },
+  ])('should tag Grid and add a wired PowerSource when devicepower:0 has no battery and external is $case', async ({ case: externalCase, external }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellywalldisplay-00082261E102.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} grid fallback ${externalCase}`;
+    const devicepower = device.getComponent('devicepower:0');
+    expect(devicepower).toBeDefined();
+    if (!devicepower) return;
+    expect(devicepower.hasProperty('battery')).toBe(false);
+    if (external === undefined) (devicepower as any)._properties.delete('external');
+    else devicepower.setValue('external', external);
+    expect(devicepower.hasProperty('external')).toBe(external !== undefined);
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint).toBeDefined();
+      if (!endpoint) return;
+      // With no battery the grid is the only power source, whatever the transient external.present value
+      expect(endpoint.getAttribute('descriptor', 'tagList')).toEqual([expect.objectContaining({ namespaceId: PowerSourceTag.Grid.namespaceId, tag: PowerSourceTag.Grid.tag })]);
+      expect(endpoint.hasClusterServer(PowerSource)).toBe(true);
+      expect(featuresFor(endpoint, 'powerSource')).toEqual(expect.objectContaining({ wired: true, battery: false }));
+    } finally {
       cleanup();
       device.destroy();
     }
