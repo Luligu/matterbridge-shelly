@@ -11,7 +11,7 @@ const NAME = 'Platform';
 const MATTER_PORT = 6000;
 const MATTER_CREATE_ONLY = false;
 
-import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
@@ -66,13 +66,8 @@ import { shellyFetch } from '../src/shellyFetch.js';
 import { WsClient } from '../src/wsClient.js';
 import { WsServer } from '../src/wsServer.js';
 
-// matterbridge >= 3.11.8 requires the IndexBehavior ('index' cluster server) on every endpoint with the BridgedNode device type.
-// TODO: remove this version check when the plugin requires matterbridge >= 3.11.8.
-// Read the installed matterbridge version so the expected cluster name lists include 'index' only when it is present.
-const installedMatterbridgeVersion: string = JSON.parse(readFileSync(new URL('../node_modules/matterbridge/package.json', import.meta.url), 'utf-8')).version;
-const expectIndexClusterServer = installedMatterbridgeVersion !== '3.11.7';
-// Prepends the 'index' cluster server right after 'descriptor' when the installed matterbridge has the IndexBehavior.
-const expectedClusterNames = (names: string[]): string[] => (expectIndexClusterServer ? ['descriptor', 'index', ...names.slice(1)] : names);
+// Matterbridge adds the IndexBehavior ('index' cluster server) right after 'descriptor' on every endpoint with the BridgedNode device type.
+const expectedClusterNames = (names: string[]): string[] => ['descriptor', 'index', ...names.slice(1)];
 
 // Setup the test environment
 await setupTest(NAME, false);
@@ -217,8 +212,8 @@ describe('ShellyPlatform', () => {
     shellyPlatform.config.entityBlackList = []; // First run turn off entity black list
   });
 
-  it('should reject Matterbridge versions below 3.11.7', () => {
-    expect(() => new ShellyPlatform({ ...matterbridge, matterbridgeVersion: '3.11.6' }, log, mockConfig)).toThrow('This plugin requires Matterbridge version >= "3.11.7".');
+  it('should reject Matterbridge versions below 3.11.8', () => {
+    expect(() => new ShellyPlatform({ ...matterbridge, matterbridgeVersion: '3.11.7' }, log, mockConfig)).toThrow('This plugin requires Matterbridge version >= "3.11.8".');
   });
 
   it('should call onStart with reason and start mDNS', async () => {
@@ -1220,24 +1215,14 @@ describe('ShellyPlatform', () => {
       polyphasePower: false,
       powerQuality: false,
     });
-    expect(featuresFor(child!, 'electricalEnergyMeasurement')).toEqual(
-      // Matterbridge 3.7.10 is the last with Matter 1.4.2, which doesn't have apparent energy and reactive energy attributes
-      matterbridge.matterbridgeVersion === '3.7.10'
-        ? {
-            cumulativeEnergy: true,
-            exportedEnergy: true,
-            importedEnergy: true,
-            periodicEnergy: false,
-          }
-        : {
-            apparentEnergy: false,
-            cumulativeEnergy: true,
-            exportedEnergy: true,
-            importedEnergy: true,
-            periodicEnergy: false,
-            reactiveEnergy: false,
-          },
-    );
+    expect(featuresFor(child!, 'electricalEnergyMeasurement')).toEqual({
+      apparentEnergy: false,
+      cumulativeEnergy: true,
+      exportedEnergy: true,
+      importedEnergy: true,
+      periodicEnergy: false,
+      reactiveEnergy: false,
+    });
     expect(child?.getAttribute('Descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: 7, tag: 0, label: 'rgb:0' }]);
     expect(child?.getAttribute('Descriptor', 'deviceTypeList')).toEqual([
       { deviceType: 269, revision: 5 },

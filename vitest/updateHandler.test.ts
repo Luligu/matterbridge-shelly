@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, hk, idn, LogLevel, nf, rs, zb } from 'matterbridge/logger';
-import { ColorControl, ElectricalPowerMeasurement, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
+import { ColorControl, ElectricalEnergyMeasurement, ElectricalPowerMeasurement, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import {
   addMatterbridge,
@@ -327,6 +327,46 @@ describe('ShellyPlatform', () => {
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'em:3', 'act_power', 56.7);
         await flushAsync();
         expect(findChildEndpointById(endpoint, 'em:3')?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(56700);
+      });
+
+      it(`should list the total and the nested phases in the bridged node PartsList and PowerSource EndpointList`, async () => {
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const root = endpoint;
+        const meters = ['em:0', 'em:1', 'em:2', 'em:3'].map((id) => findChildEndpointById(root, id)?.number);
+        expect(meters).not.toContain(undefined);
+        // Device Library § 2.5.6: a Bridged Node lists all its descendants, not only its direct children
+        expect(endpoint.getAttribute('descriptor', 'partsList')).toEqual(expect.arrayContaining(meters));
+        // Core § 11.7.7.32: the list includes the endpoint of the PowerSource cluster and all the endpoints it powers
+        expect(endpoint.getAttribute(PowerSource.id, 'endpointList')).toEqual(expect.arrayContaining([endpoint.number, ...meters]));
+      });
+
+      it(`should configure the total and the nested phase endpoints in onConfigure`, async () => {
+        if (!device || !endpoint) throw new Error('Missing triphase fixture');
+        const root = endpoint;
+        const meters = [
+          { id: 'em:0', power: 600, energy: 6000 },
+          { id: 'em:1', power: 100, energy: 1000 },
+          { id: 'em:2', power: 200, energy: 2000 },
+          { id: 'em:3', power: 300, energy: 3000 },
+        ].map((meter) => ({ ...meter, child: findChildEndpointById(root, meter.id) }));
+        for (const { id, power, energy } of meters) {
+          device.getComponent(id)?.setValue('act_power', power);
+          device.getComponent(id)?.setValue('total_act_energy', energy);
+        }
+        await flushAsync();
+        // Overwrite what the live updates wrote, so only onConfigure() can restore the values
+        for (const { child } of meters) {
+          await child?.setAttribute(ElectricalPowerMeasurement.id, 'activePower', null);
+          await child?.setAttribute(ElectricalEnergyMeasurement.id, 'cumulativeEnergyImported', null);
+          expect(child?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBeNull();
+        }
+        await shellyPlatform.onConfigure();
+        await flushAsync();
+        for (const { child, power, energy } of meters) {
+          expect(child?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(power * 1000);
+          expect(child?.getAttribute(ElectricalEnergyMeasurement.id, 'cumulativeEnergyImported')).toEqual(expect.objectContaining({ energy: energy * 1000 }));
+        }
       });
     }
 

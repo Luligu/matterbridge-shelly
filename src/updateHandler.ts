@@ -75,6 +75,16 @@ export async function updateShellyColorTemperature(endpoint: MatterbridgeEndpoin
 }
 
 /**
+ * Get all the endpoints at any depth below the given endpoint, each parent before its children.
+ *
+ * @param {MatterbridgeEndpoint} endpoint - The endpoint whose descendants are collected.
+ * @returns {MatterbridgeEndpoint[]} The descendants, without the endpoint itself.
+ */
+export function getDescendantEndpoints(endpoint: MatterbridgeEndpoint): MatterbridgeEndpoint[] {
+  return endpoint.getChildEndpoints().flatMap((child) => [child, ...getDescendantEndpoints(child)]);
+}
+
+/**
  * Find a child endpoint by id at any depth below the device, so nested endpoints (the triphase em:1/em:2/em:3 phases under em:0) are found too.
  *
  * @param {MatterbridgeEndpoint} endpoint - The endpoint whose descendants are searched.

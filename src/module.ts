@@ -109,7 +109,7 @@ import { ShellyDevice } from './shellyDevice.js';
 import { shellyFetch } from './shellyFetch.js';
 import type { ShellyDataType, ShellyDeviceId, ShellyEvent } from './shellyTypes.js';
 import { normalizeId } from './shellyUtils.js';
-import { shellyUpdateHandler, updateShellyColorTemperature } from './updateHandler.js';
+import { getDescendantEndpoints, shellyUpdateHandler, updateShellyColorTemperature } from './updateHandler.js';
 
 export interface ShellyPlatformConfig extends PlatformConfig {
   username: string;
@@ -183,9 +183,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
     super(matterbridge, log, config);
 
     // Verify that Matterbridge is the correct version
-    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.7')) {
+    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.8')) {
       throw new Error(
-        `This plugin requires Matterbridge version >= "3.11.7". Please update Matterbridge from ${this.matterbridge.matterbridgeVersion} to the latest version in the frontend.`,
+        `This plugin requires Matterbridge version >= "3.11.8". Please update Matterbridge from ${this.matterbridge.matterbridgeVersion} to the latest version in the frontend.`,
       );
     }
 
@@ -1859,7 +1859,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
       mbDevice.configUrl = `${shellyDevice.port === 443 ? 'https' : 'http'}://${shellyDevice.host}:${shellyDevice.port}`;
       this.log.debug(`Configuring device ${dn}${mbDevice.deviceName}${db} configUrl ${YELLOW}${mbDevice.configUrl}${db}`);
 
-      for (const childEndpoint of mbDevice.getChildEndpoints()) {
+      // Walk the nested endpoints too: the triphase phases em:1, em:2 and em:3 are children of em:0
+      for (const childEndpoint of getDescendantEndpoints(mbDevice)) {
         const label = childEndpoint.id;
         if (!label) continue;
         // Configure the cluster OnOff attribute onOff
