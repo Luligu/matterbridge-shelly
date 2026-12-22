@@ -3,7 +3,7 @@
  * @description This file contains the commandHandler for ShellyPlatform.
  * @author Luca Liguori
  * @created 2024-12-03
- * @version 1.2.0
+ * @version 1.2.1
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -42,7 +42,7 @@ import {
   Thermostat,
   WindowCovering,
 } from 'matterbridge/matter/clusters';
-import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, kelvinToMired } from 'matterbridge/utils';
+import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, kelvinToMired, luxToMatter } from 'matterbridge/utils';
 
 import { matterToShelly, rgbToMatterHueSaturation, shellyToMatter } from './helpers.js';
 import type { ShellyPlatform } from './module.js';
@@ -284,10 +284,9 @@ export function shellyUpdateHandler(
     // void endpoint.setAttribute(BooleanState.id, 'stateValue', !value, shellyDevice.log);
     void endpoint.setAttribute(SmokeCoAlarm.id, 'smokeState', value ? SmokeCoAlarm.AlarmState.Critical : SmokeCoAlarm.AlarmState.Normal, shellyDevice.log);
   }
-  // Update for Lux
-  if (shellyComponent.name === 'Lux' && property === 'value' && isValidNumber(value, 0)) {
-    const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(value), 0xfffe), 0));
-    void endpoint.setAttribute(IlluminanceMeasurement.id, 'measuredValue', matterLux, shellyDevice.log);
+  // Gen 1 Lux and Gen 2+ Illuminance use the same MeasuredValue encoding (Matter 1.6.1 Application Cluster § 2.2.5.1).
+  if (((shellyComponent.name === 'Lux' && property === 'value') || (shellyComponent.name === 'Illuminance' && property === 'lux')) && isValidNumber(value, 0)) {
+    void endpoint.setAttribute(IlluminanceMeasurement.id, 'measuredValue', luxToMatter(value), shellyDevice.log);
   }
   // Update for Temperature when has value or tC
   if (shellyComponent.name === 'Temperature' && (property === 'value' || property === 'tC') && isValidNumber(value, -100, 100)) {
@@ -296,11 +295,6 @@ export function shellyUpdateHandler(
   // Update for Humidity when has value or rh
   if (shellyComponent.name === 'Humidity' && (property === 'value' || property === 'rh') && isValidNumber(value, 0, 100)) {
     void endpoint.setAttribute(RelativeHumidityMeasurement.id, 'measuredValue', Math.round(value * 100), shellyDevice.log);
-  }
-  // Update for Illuminance when has lux
-  if (shellyComponent.name === 'Illuminance' && property === 'lux' && isValidNumber(value, 0)) {
-    const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(value), 0xfffe), 0));
-    void endpoint.setAttribute(IlluminanceMeasurement.id, 'measuredValue', matterLux, shellyDevice.log);
   }
   // Update for vibration
   if (shellyComponent.name === 'Vibration' && property === 'vibration' && isValidBoolean(value)) {

@@ -3,7 +3,7 @@
  * @description This file contains the class ShellyPlatform.
  * @author Luca Liguori
  * @created 2024-05-01
- * @version 2.1.0
+ * @version 2.1.1
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -94,6 +94,7 @@ import {
   isValidString,
   kelvinToMired,
   kelvinToRGB,
+  luxToMatter,
   miredToKelvin,
   waiter,
   xyColorToRgbColor,
@@ -476,8 +477,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             }
             if (blu && sensorName === 'Illuminance' && isValidNumber(value, 0, 10000) && this.validateEntity(bthomeDevice.addr, 'Illuminance')) {
               const child = blu.getChildEndpointById('Illuminance');
-              const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(value), 0xfffe), 0));
-              void child?.setAttribute(IlluminanceMeasurement.id, 'measuredValue', matterLux, blu.log);
+              void child?.setAttribute(IlluminanceMeasurement.id, 'measuredValue', luxToMatter(value), blu.log);
             }
             if (blu && sensorName === 'Motion' && isValidBoolean(value)) {
               const child = blu.getChildEndpointById('Motion');
@@ -940,9 +940,11 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               sendColorTemperature(data.attributes.colorTemperatureMireds);
             });
             // Matter 1.6.1 Application Cluster § 3.2.8.21 and § 3.2.8.22: Matterbridge does not manage the transitions, so ColorTemperatureMireds goes at once
-            // to the maximum or minimum mireds (move) or by StepSize (step): the final ColorTemperatureMireds is sent. A move with MoveMode Stop sends the current value again.
+            // to the maximum or minimum mireds (move) or by StepSize (step): the final ColorTemperatureMireds is sent.
+            // MoveMode Stop leaves ColorMode unchanged: the current color of the active color mode is sent again.
             child.subscribeCommand(ColorControl, 'moveColorTemperature', (data) => {
-              sendColorTemperature(data.attributes.colorTemperatureMireds);
+              if (data.request.moveMode === ColorControl.MoveMode.Stop) sendActiveColor(data.attributes);
+              else sendColorTemperature(data.attributes.colorTemperatureMireds);
             });
             child.subscribeCommand(ColorControl, 'stepColorTemperature', (data) => {
               sendColorTemperature(data.attributes.colorTemperatureMireds);
@@ -978,9 +980,11 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               child.subscribeCommand(ColorControl, 'moveToHueAndSaturation', (data) => {
                 sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
               });
-              // Matter 1.6.1 Application Cluster § 3.2.8.8: Matterbridge moves CurrentSaturation at once to 254 (Up) or 0 (Down), the limit the move reaches. MoveMode Stop sends the current color again.
+              // Matter 1.6.1 Application Cluster § 3.2.8.8: Matterbridge moves CurrentSaturation at once to 254 (Up) or 0 (Down), the limit the move reaches.
+              // MoveMode Stop leaves ColorMode unchanged: the current color of the active color mode is sent again.
               child.subscribeCommand(ColorControl, 'moveSaturation', (data) => {
-                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+                if (data.request.moveMode === ColorControl.MoveMode.Stop) sendActiveColor(data.attributes);
+                else sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
               });
               // Matter 1.6.1 Application Cluster § 3.2.8.5: MoveHue wraps around with no end point, so Matterbridge leaves CurrentHue unchanged:
               // nothing is sent to the Shelly and a move Up or Down only logs a warning. MoveMode Stop has nothing to stop.
@@ -1337,10 +1341,10 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         } else if (component.name === 'Illuminance') {
           const illuminanceComponent = device.getComponent(key);
           if (illuminanceComponent?.hasProperty('lux') && isValidNumber(illuminanceComponent.getValue('lux'), 0, 10000)) {
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [lightSensor], [], undefined, config.debug);
+            const child = mbDevice.addChildDeviceType(key, [lightSensor], undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
-            const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(illuminanceComponent.getValue('lux') as number), 0xfffe), 0));
-            child.createDefaultIlluminanceMeasurementClusterServer(matterLux);
+            child.createDefaultIlluminanceMeasurementClusterServer(luxToMatter(illuminanceComponent.getValue('lux') as number));
+            child.addRequiredClusterServers();
             // Add event handler
             illuminanceComponent.on('update', (component: string, property: string, value: ShellyDataType) => {
               shellyUpdateHandler(this, mbDevice, device, component, property, value);
@@ -1365,7 +1369,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeAttribute(
               Thermostat.id,
               'occupiedHeatingSetpoint',
-              (newValue: number, oldValue: number) => {
+              (newValue: number, oldValue: number, context) => {
+                if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                 if (isValidNumber(newValue, 4 * 100, 31 * 100) && isValidNumber(oldValue, 4 * 100, 31 * 100) && newValue !== oldValue) {
                   mbDevice.log.info(`Thermostat occupiedHeatingSetpoint changed from ${oldValue / 100} to ${newValue / 100}`);
                   if (device.thermostatSetpointTimeout) clearTimeout(device.thermostatSetpointTimeout);
@@ -1380,7 +1385,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeAttribute(
               Thermostat.id,
               'systemMode',
-              (newValue: number, oldValue: number) => {
+              (newValue: number, oldValue: number, context) => {
+                if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                 mbDevice.log.info(`Thermostat systemMode changed from ${oldValue} to ${newValue}`);
                 if (
                   isValidNumber(newValue, Thermostat.SystemMode.Off, Thermostat.SystemMode.Heat) &&
@@ -1431,7 +1437,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               child.subscribeAttribute(
                 Thermostat.id,
                 'occupiedHeatingSetpoint',
-                (newValue: number, oldValue: number) => {
+                (newValue: number, oldValue: number, context) => {
+                  if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                   if (isValidNumber(newValue, 5 * 100, 35 * 100) && isValidNumber(oldValue, 5 * 100, 35 * 100) && newValue !== oldValue) {
                     mbDevice.log.info(`Thermostat occupiedHeatingSetpoint changed from ${oldValue / 100} to ${newValue / 100}`);
                     if (device.thermostatSetpointTimeout) clearTimeout(device.thermostatSetpointTimeout);
@@ -1451,7 +1458,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               child.subscribeAttribute(
                 Thermostat.id,
                 'occupiedCoolingSetpoint',
-                (newValue: number, oldValue: number) => {
+                (newValue: number, oldValue: number, context) => {
+                  if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                   if (isValidNumber(newValue, 5 * 100, 35 * 100) && isValidNumber(oldValue, 5 * 100, 35 * 100) && newValue !== oldValue) {
                     mbDevice.log.info(`Thermostat occupiedCoolingSetpoint changed from ${oldValue / 100} to ${newValue / 100}`);
                     if (device.thermostatSetpointTimeout) clearTimeout(device.thermostatSetpointTimeout);
@@ -1471,7 +1479,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeAttribute(
               Thermostat.id,
               'systemMode',
-              (newValue: number, oldValue: number) => {
+              (newValue: number, oldValue: number, context) => {
+                if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                 mbDevice.log.info(`Thermostat systemMode changed from ${oldValue} to ${newValue}`);
                 if (
                   isValidNumber(newValue, Thermostat.SystemMode.Off, Thermostat.SystemMode.Heat) &&
@@ -1583,8 +1592,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (luxComponent?.hasProperty('value') && isValidNumber(luxComponent.getValue('value'), 0)) {
             const child = mbDevice.addChildDeviceType(key, [lightSensor], undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
-            const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(luxComponent.getValue('value') as number), 0xfffe), 0));
-            child.createDefaultIlluminanceMeasurementClusterServer(matterLux);
+            child.createDefaultIlluminanceMeasurementClusterServer(luxToMatter(luxComponent.getValue('value') as number));
             child.addRequiredClusterServers();
             // Add event handler
             luxComponent.on('update', (component: string, property: string, value: ShellyDataType) => {

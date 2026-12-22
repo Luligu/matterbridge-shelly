@@ -14,7 +14,7 @@ const MATTER_CREATE_ONLY = false;
 import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
+import { featuresFor, invokeSubscribeHandler, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, er, GREEN, hk, idn, LogLevel, nf, or, rs, wr, YELLOW, zb } from 'matterbridge/logger';
 import { ElectricalMeasurementTag, PowerSourceTag } from 'matterbridge/matter';
 import { OnOffBehavior, RelativeHumidityMeasurementBehavior, TemperatureMeasurementBehavior } from 'matterbridge/matter/behaviors';
@@ -635,6 +635,8 @@ describe('ShellyPlatform', () => {
         device.getComponent('humidity:0')?.setValue('rh', 60);
         await flushAsync();
       }
+      const illuminance = endpoint.getChildEndpointById('illuminance:0');
+      expect(illuminance?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(file === 'shellywalldisplay-00082261E102.json' ? 33011 : undefined); // 2000 lux
       if (!excluded && file === 'shellywalldisplay-00082261E102.json') {
         device.getComponent('illuminance:0')?.setValue('lux', 100);
         await flushAsync();
@@ -645,9 +647,7 @@ describe('ShellyPlatform', () => {
       expect(endpoint.getChildEndpointById('humidity:0')?.getAttribute(RelativeHumidityMeasurement.id, 'measuredValue')).toBe(
         file === 'shellyplusht-FCB467261FD4.json' ? 6000 : file === 'shellywalldisplay-00082261E102.json' ? null : undefined,
       );
-      expect(endpoint.getChildEndpointById('illuminance:0')?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(
-        file === 'shellywalldisplay-00082261E102.json' ? 20000 : undefined,
-      );
+      expect(illuminance?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(file === 'shellywalldisplay-00082261E102.json' ? 20001 : undefined);
     } finally {
       shellyPlatform.config.entityBlackList = previousBlacklist;
       cleanup();
@@ -959,8 +959,8 @@ describe('ShellyPlatform', () => {
       to: 100,
       cluster: IlluminanceMeasurement,
       attribute: 'measuredValue',
-      before: 15185,
-      after: 20000,
+      before: 15186,
+      after: 20001,
     },
   ])('should update Matter when the $sensor sensor changes', async ({ sensor, id, component, property, from, to, cluster, attribute, before, after }) => {
     const { shellyDevice, device } = await addMockDevice(id, sensor);
@@ -1699,6 +1699,8 @@ describe('ShellyPlatform', () => {
     // moveToColor, stepColor, moveColor and stopMoveStep in xy mode send the final CurrentX and CurrentY: Matterbridge does not manage the transitions
     const xyArgs = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
     const xyOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    const moveColorTemperatureStop = { moveMode: ColorControl.MoveMode.Stop, rate: 0, colorTemperatureMinimumMireds: 0, colorTemperatureMaximumMireds: 0, ...xyOptions };
+    const moveSaturationStop = { moveMode: ColorControl.MoveMode.Stop, rate: 0, ...xyOptions };
     fetch.mockClear();
     await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColor', { colorX: 16384, colorY: 16384, transitionTime: 0, ...xyOptions });
     expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentXAndCurrentY);
@@ -1718,6 +1720,9 @@ describe('ShellyPlatform', () => {
       [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 100, rateY: -50, ...xyOptions }), 65279, 0, [255, 0, 51]],
       [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', xyOptions), 65279, 0, [255, 0, 51]],
       [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 0, rateY: 0, ...xyOptions }), 65279, 0, [255, 0, 51]],
+      // MoveMode Stop of the other color modes leaves ColorMode unchanged and sends the xy color, not the stale color temperature or hue and saturation
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', moveColorTemperatureStop), 65279, 0, [255, 0, 51]],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', moveSaturationStop), 65279, 0, [255, 0, 51]],
     ] as const;
     for (const [invoke, x, y, rgb] of xyCases) {
       fetch.mockClear();
@@ -1743,6 +1748,23 @@ describe('ShellyPlatform', () => {
     await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 0, rateY: 0, ...xyOptions });
     expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
     expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [0, 255, 2] });
+
+    // moveColorTemperature with MoveMode Stop in hue and saturation mode sends the hue and saturation color, not the stale color temperature
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', moveColorTemperatureStop);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [0, 255, 2] });
+
+    // moveSaturation with MoveMode Stop in color temperature mode sends the color temperature, not the stale hue and saturation
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', { colorTemperatureMireds: 250, transitionTime: 0, ...xyOptions });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const colorTemperatureCall = fetch.mock.calls[0];
+    expect(colorTemperatureCall[5]).not.toEqual({ id: 0, rgb: [0, 255, 2] });
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', moveSaturationStop);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...colorTemperatureCall);
 
     // A color sent at once cancels the pending debounced moveToHue, which would otherwise overwrite it 500 ms later
     fetch.mockClear();
@@ -2196,6 +2218,10 @@ describe('ShellyPlatform', () => {
     expect(shellyBluGw).toBeDefined();
     if (!shellyBluGw) return;
 
+    // The same DoorWindow is paired with another gateway fixture in this suite.
+    const sensor = shellyBluGw.bthomeSensors.get('bthomesensor:209')!;
+    const doorWindow = shellyBluGw.bthomeDevices.get(sensor.addr)!;
+    doorWindow.name = `${doorWindow.name} illuminance`;
     await shelly.addDevice(shellyBluGw);
     await waitBridged(shellyBluGw);
     expect(shellyPlatform.bridgedDevices.has('shellyblugwg3-34CDB077BCD4')).toBe(true);
@@ -2229,6 +2255,8 @@ describe('ShellyPlatform', () => {
     await shellyPlatform.onConfigure();
     // Let the BLU updates settle, so destroy() clears the timers they start and none reaches the next tests
     await flushAsync();
+    const illuminance = shellyPlatform.bluBridgedDevices.get(sensor.addr)?.getChildEndpointById('Illuminance');
+    expect(illuminance?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(15442); // 35 lux
 
     cleanup();
     shellyBluGw.destroy();
@@ -2252,22 +2280,23 @@ describe('ShellyPlatform', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       fetch.mockClear();
 
-      // Two changes within the delay send only the last setpoint
-      await child.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 2000);
-      await child.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 2150);
+      // Two changes from a controller within the delay send only the last setpoint
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: Thermostat.SetpointRaiseLowerMode.Heat, amount: 100 });
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: Thermostat.SetpointRaiseLowerMode.Heat, amount: 65 });
+      expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(2150);
       vi.advanceTimersByTime(1999);
       expect(fetch).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t=21.5');
 
-      await child.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Off);
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', Thermostat.SystemMode.Off, Thermostat.SystemMode.Heat);
       vi.advanceTimersByTime(4999);
       expect(fetch).toHaveBeenCalledTimes(1);
       vi.advanceTimersByTime(1);
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t_enabled=false');
-      await child.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Heat);
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', Thermostat.SystemMode.Heat, Thermostat.SystemMode.Off);
       vi.advanceTimersByTime(5000);
       expect(fetch).toHaveBeenCalledTimes(3);
       expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t_enabled=true');
@@ -2275,8 +2304,10 @@ describe('ShellyPlatform', () => {
       await child.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
       expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}${child.name}${nf}`));
 
-      // Updates from the Shelly
+      // Updates from the Shelly are not sent back
       vi.useRealTimers();
+      device.thermostatSetpointTimeout = undefined;
+      device.thermostatSystemModeTimeout = undefined;
       const component = device.getComponent('thermostat:0');
       component?.setValue('target_t', { enabled: false, value: 18, value_op: 8, units: 'C' });
       component?.setValue('tmp', { value: 19.5, units: 'C', is_valid: true });
@@ -2284,6 +2315,9 @@ describe('ShellyPlatform', () => {
       expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
       expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(1800);
       expect(child.getAttribute(Thermostat.id, 'localTemperature')).toBe(1950);
+      expect(device.thermostatSetpointTimeout).toBeUndefined();
+      expect(device.thermostatSystemModeTimeout).toBeUndefined();
+      expect(fetch).toHaveBeenCalledTimes(3);
     } finally {
       cleanup();
       device.destroy();
@@ -2293,9 +2327,9 @@ describe('ShellyPlatform', () => {
   });
 
   test.each([
-    { type: 'heating', setpoint: 'occupiedHeatingSetpoint', mode: Thermostat.SystemMode.Heat },
-    { type: 'cooling', setpoint: 'occupiedCoolingSetpoint', mode: Thermostat.SystemMode.Cool },
-  ])('should send the setpoint and system mode when the Gen 2 $type thermostat changes', async ({ type, setpoint, mode }) => {
+    { type: 'heating', setpoint: 'occupiedHeatingSetpoint', mode: Thermostat.SystemMode.Heat, raiseLowerMode: Thermostat.SetpointRaiseLowerMode.Heat },
+    { type: 'cooling', setpoint: 'occupiedCoolingSetpoint', mode: Thermostat.SystemMode.Cool, raiseLowerMode: Thermostat.SetpointRaiseLowerMode.Cool },
+  ])('should send the setpoint and system mode when the Gen 2 $type thermostat changes', async ({ type, setpoint, mode, raiseLowerMode }) => {
     const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellywalldisplay-00082261E102.thermostat.json'));
     expect(device).toBeDefined();
     if (!device) return;
@@ -2314,20 +2348,21 @@ describe('ShellyPlatform', () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       fetch.mockClear();
 
-      // Two changes within the delay send only the last setpoint
-      await child.setAttribute(Thermostat.id, setpoint, 2600);
-      await child.setAttribute(Thermostat.id, setpoint, 2750);
+      // Two changes from a controller within the delay send only the last setpoint
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: raiseLowerMode, amount: 10 });
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: raiseLowerMode, amount: 15 });
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2750);
       vi.advanceTimersByTime(4999);
       expect(fetch).not.toHaveBeenCalled();
       vi.advanceTimersByTime(1);
       expect(fetch).toHaveBeenCalledTimes(1);
       expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, target_C: 27.5 } });
 
-      await child.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Off);
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', Thermostat.SystemMode.Off, mode);
       vi.advanceTimersByTime(5000);
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, enable: false } });
-      await child.setAttribute(Thermostat.id, 'systemMode', mode);
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', mode, Thermostat.SystemMode.Off);
       vi.advanceTimersByTime(5000);
       expect(fetch).toHaveBeenCalledTimes(3);
       expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, enable: true } });
@@ -2336,14 +2371,22 @@ describe('ShellyPlatform', () => {
       expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}${child.name}${nf}`));
 
       vi.useRealTimers();
+      device.thermostatSetpointTimeout = undefined;
+      device.thermostatSystemModeTimeout = undefined;
       // onConfigure restores the setpoint of the Shelly component
       await shellyPlatform.onConfigure();
       expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2500);
 
-      // Update from the Shelly
+      // Updates from the Shelly
       device.getComponent('thermostat:0')?.setValue('target_C', 23);
+      device.getComponent('thermostat:0')?.setValue('enable', false);
       await flushAsync();
       expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2300);
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
+
+      // The local changes are not sent back
+      expect(device.thermostatSetpointTimeout).toBeUndefined();
+      expect(device.thermostatSystemModeTimeout).toBeUndefined();
     } finally {
       cleanup();
       device.destroy();

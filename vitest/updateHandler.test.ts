@@ -12,7 +12,7 @@ import path from 'node:path';
 
 import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, hk, idn, LogLevel, nf, rs, zb } from 'matterbridge/logger';
-import { ColorControl, ElectricalEnergyMeasurement, ElectricalPowerMeasurement, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
+import { ColorControl, ElectricalEnergyMeasurement, ElectricalPowerMeasurement, IlluminanceMeasurement, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import {
   addMatterbridge,
@@ -552,9 +552,19 @@ describe('ShellyPlatform', () => {
         expect(device.getComponent('vibration')?.hasProperty('vibration')).toBeTruthy();
         expect(device.getComponent('lux')).not.toBeUndefined();
         expect(endpoint.getChildEndpointByOriginalId('vibration')).not.toBeUndefined();
-        expect(endpoint.getChildEndpointByOriginalId('lux')).not.toBeUndefined();
+        const lux = endpoint.getChildEndpointByOriginalId('lux');
+        expect(lux).toBeDefined();
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'vibration', 'vibration', true);
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'lux', 'lux', 10);
+        for (const [value, expected] of [
+          [0, 0],
+          [0.5, 0],
+          [1, 1],
+          [4000000, 0xfffe],
+        ]) {
+          shellyUpdateHandler(shellyPlatform, endpoint, device, 'lux', 'value', value);
+          await flushAsync(3, 10, 0);
+          expect(lux?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(expected);
+        }
       });
     }
 

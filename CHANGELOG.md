@@ -99,6 +99,11 @@ If you like this project and find it useful, please consider giving it a star on
 - [light]: `moveColor` with both rates zero sends the color of the active color mode: in hue and saturation mode it sent the stale CurrentX and CurrentY.
 - [light]: A color command sent at once cancels a pending debounced `moveToHue` or `moveToSaturation`, which overwrote it 500 ms later.
 - [light]: Set EnhancedColorMode with ColorMode when the Shelly reports a color (Matter 1.6.1 § 3.2.7.13).
+- [light]: `moveColorTemperature` and `moveSaturation` with MoveMode Stop send the color of the active color mode: they sent the stale color temperature or hue and saturation.
+- [thermostat]: Send only the changes made by a controller to the Gen 1 and Gen 2+ thermostats: the updates from the Shelly were sent back to it.
+- [thermostat]: The controller has priority: a pending controller command (2 to 5 s) is still sent when the Gen 1 or Gen 2+ thermostat is changed on the device in the meantime.
+- [illuminance]: Use `luxToMatter()` for Gen 1, Gen 2+ and BLU sensors so 1 lux reports as 1 and 100 lux as 20001 (Matter 1.6.1 Application Cluster § 2.2.5.1).
+- [illuminance]: Initialize Gen 2+ sensors with the first lux reading so `MeasuredValue` is available at startup.
 - [powerSource]: Tag a `devicepower:0` component with no `battery` property (i.e. Wall Display) with `PowerSourceTag.Grid` and give it a wired `PowerSource` cluster, whatever the `external.present` value: the device was left untagged and without the cluster when `external` was missing, invalid or briefly `false`.
 - [powerSource]: Report a `Critical` battery instead of `Ok` when a device is added with the battery at 0%.
 - [powerSource]: Report a `devicepower:0` battery as `Warning` from 10% to 19% and `Ok` at 20% when a device is added, as the updates already do: it was `Critical` up to 20%.
