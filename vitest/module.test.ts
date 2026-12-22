@@ -31,6 +31,7 @@ import {
   IlluminanceMeasurement,
   LevelControl,
   ModeSelect,
+  OccupancySensing,
   OnOff,
   PowerSource,
   PowerTopology,
@@ -886,6 +887,110 @@ describe('ShellyPlatform', () => {
     emitSmoke(0);
     await flushAsync();
     expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+  });
+
+  test.each([
+    {
+      sensor: 'contact',
+      id: 'shellydw2-483FDA825476',
+      component: 'sensor',
+      property: 'contact_open',
+      from: true,
+      to: false,
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: false,
+      after: true,
+    },
+    {
+      sensor: 'motion',
+      id: 'shellymotion2-8CF68108A6F5',
+      component: 'sensor',
+      property: 'motion',
+      from: false,
+      to: true,
+      cluster: OccupancySensing,
+      attribute: 'occupancy',
+      before: { occupied: false },
+      after: { occupied: true },
+    },
+    {
+      sensor: 'flood Gen 1',
+      id: 'shellyflood-EC64C9C1DA9A',
+      component: 'flood',
+      property: 'flood',
+      from: false,
+      to: true,
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: false,
+      after: true,
+    },
+    {
+      sensor: 'flood Gen 4',
+      id: 'shellyfloodg4-D885ACE9173C',
+      component: 'flood:0',
+      property: 'alarm',
+      from: false,
+      to: true,
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: false,
+      after: true,
+    },
+    {
+      sensor: 'gas',
+      id: 'shellygas-7C87CEBCECE4',
+      component: 'gas',
+      property: 'alarm_state',
+      from: 'none',
+      to: 'mild',
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: true,
+      after: false,
+    },
+    {
+      sensor: 'lux Gen 1',
+      id: 'shellydw2-483FDA825476',
+      component: 'lux',
+      property: 'value',
+      from: 33,
+      to: 100,
+      cluster: IlluminanceMeasurement,
+      attribute: 'measuredValue',
+      before: 15185,
+      after: 20000,
+    },
+  ])('should update Matter when the $sensor sensor changes', async ({ sensor, id, component, property, from, to, cluster, attribute, before, after }) => {
+    const { shellyDevice, device } = await addMockDevice(id, sensor);
+    const endpoint = device.getChildEndpointById(component);
+    expect(endpoint?.getAttribute(cluster.id, attribute)).toEqual(before);
+
+    shellyDevice.getComponent(component)?.setValue(property, to);
+    await flushAsync();
+    expect(endpoint?.getAttribute(cluster.id, attribute)).toEqual(after);
+
+    shellyDevice.getComponent(component)?.setValue(property, from);
+    await flushAsync();
+    expect(endpoint?.getAttribute(cluster.id, attribute)).toEqual(before);
+  });
+
+  it('should trigger a single press only when the vibration starts', async () => {
+    const { shellyDevice, device } = await addMockDevice('shellymotion2-8CF68108A6F5', 'vibration');
+    const endpoint = device.getChildEndpointById('vibration')!;
+    expect(endpoint.hasClusterServer(Switch)).toBe(true);
+    const triggerSwitchEventSpy = vi.spyOn(endpoint, 'triggerSwitchEvent');
+    onTestFinished(() => triggerSwitchEventSpy.mockRestore());
+
+    shellyDevice.getComponent('vibration')?.setValue('vibration', true);
+    await flushAsync();
+    expect(triggerSwitchEventSpy).toHaveBeenCalledTimes(1);
+    expect(triggerSwitchEventSpy).toHaveBeenCalledWith('Single', shellyDevice.log);
+
+    shellyDevice.getComponent('vibration')?.setValue('vibration', false);
+    await flushAsync();
+    expect(triggerSwitchEventSpy).toHaveBeenCalledTimes(1);
   });
 
   it('should add shellyprorgbwwpm mode rgbctt', async () => {
