@@ -76,7 +76,8 @@ describe('ShellyWsClient', () => {
     await new Promise<void>((resolve, reject) => {
       server.close((err) => {
         if (err) {
-          return reject(err);
+          reject(err);
+          return;
         }
         resolve();
       });

@@ -831,17 +831,17 @@ export class ShellyDevice extends EventEmitter<ShellyDeviceEvents> {
         }
         const ipv4 = shelly.ipv4Address;
         const server = ws.getValue('server') as string | undefined;
-        if (!server || !server.startsWith('ws://')) {
+        if (!server?.startsWith('ws://')) {
           log.warn(
             `The Outbound websocket settings is not configured correctly for device ${dn}${device.name}${wr} id ${hk}${device.id}${wr}. The address must be ws:// (i.e. ws://${ipv4}:8485). Set it in the web ui settings to receive updates from the device.`,
           );
         }
-        if (!server || !server.endsWith(':8485')) {
+        if (!server?.endsWith(':8485')) {
           log.warn(
             `The Outbound websocket settings is not configured correctly for device ${dn}${device.name}${wr} id ${hk}${device.id}${wr}. The port must be 8485 (i.e. ws://${ipv4}:8485). Set it in the web ui settings to receive updates from the device.`,
           );
         }
-        if (!server || !server.includes(ipv4 ?? '')) {
+        if (!server?.includes(ipv4 ?? '')) {
           log.warn(
             `The Outbound websocket settings is not configured correctly for device ${dn}${device.name}${wr} id ${hk}${device.id}${wr}. The ip must be the matterbridge ip (i.e. ws://${ipv4}:8485). Set it in the web ui settings to receive updates from the device.`,
           );
