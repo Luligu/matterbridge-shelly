@@ -38,6 +38,7 @@ import {
   SmokeCoAlarm,
   Switch,
   TemperatureMeasurement,
+  Thermostat,
 } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import { getMoveRequest, getMoveToHueRequest, getMoveToLevelRequest, getMoveToSaturationRequest, getStepRequest, getStopRequest } from 'matterbridge/test-utils/matter';
@@ -2075,9 +2076,179 @@ describe('ShellyPlatform', () => {
     fetch.mockRestore();
 
     await shellyPlatform.onConfigure();
+    // Let the BLU updates settle, so destroy() clears the timers they start and none reaches the next tests
+    await flushAsync();
 
     cleanup();
     shellyBluGw.destroy();
+  });
+
+  test('should send the setpoint and system mode when the Gen 1 shellytrv thermostat changes', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellytrv-60A423D0E032.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} thermostat`;
+    const fetch = vi.mocked(shellyFetch).mockResolvedValue({});
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id)!;
+      const child = endpoint.getChildEndpointById('thermostat:0')!;
+      expect(child).toBeDefined();
+      expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(500);
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Heat);
+      // Fake only the timers of the delayed requests, once matter.js has added the endpoint
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fetch.mockClear();
+
+      // Two changes within the delay send only the last setpoint
+      await child.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 2000);
+      await child.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 2150);
+      vi.advanceTimersByTime(1999);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t=21.5');
+
+      await child.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Off);
+      vi.advanceTimersByTime(4999);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t_enabled=false');
+      await child.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Heat);
+      vi.advanceTimersByTime(5000);
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t_enabled=true');
+
+      await child.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}${child.name}${nf}`));
+
+      // Updates from the Shelly
+      vi.useRealTimers();
+      const component = device.getComponent('thermostat:0');
+      component?.setValue('target_t', { enabled: false, value: 18, value_op: 8, units: 'C' });
+      component?.setValue('tmp', { value: 19.5, units: 'C', is_valid: true });
+      await flushAsync();
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
+      expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(1800);
+      expect(child.getAttribute(Thermostat.id, 'localTemperature')).toBe(1950);
+    } finally {
+      cleanup();
+      device.destroy();
+      vi.useRealTimers();
+      fetch.mockRestore();
+    }
+  });
+
+  test.each([
+    { type: 'heating', setpoint: 'occupiedHeatingSetpoint', mode: Thermostat.SystemMode.Heat },
+    { type: 'cooling', setpoint: 'occupiedCoolingSetpoint', mode: Thermostat.SystemMode.Cool },
+  ])('should send the setpoint and system mode when the Gen 2 $type thermostat changes', async ({ type, setpoint, mode }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellywalldisplay-00082261E102.thermostat.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} thermostat ${type}`;
+    device.getComponent('thermostat:0')?.setValue('type', type);
+    const fetch = vi.mocked(shellyFetch).mockResolvedValue({});
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id)!;
+      const child = endpoint.getChildEndpointById('thermostat:0')!;
+      expect(child).toBeDefined();
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2500);
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(mode);
+      // Fake only the timers of the delayed requests, once matter.js has added the endpoint
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fetch.mockClear();
+
+      // Two changes within the delay send only the last setpoint
+      await child.setAttribute(Thermostat.id, setpoint, 2600);
+      await child.setAttribute(Thermostat.id, setpoint, 2750);
+      vi.advanceTimersByTime(4999);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, target_C: 27.5 } });
+
+      await child.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Off);
+      vi.advanceTimersByTime(5000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, enable: false } });
+      await child.setAttribute(Thermostat.id, 'systemMode', mode);
+      vi.advanceTimersByTime(5000);
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, enable: true } });
+
+      await child.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}${child.name}${nf}`));
+
+      vi.useRealTimers();
+      // onConfigure restores the setpoint of the Shelly component
+      await shellyPlatform.onConfigure();
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2500);
+
+      // Update from the Shelly
+      device.getComponent('thermostat:0')?.setValue('target_C', 23);
+      await flushAsync();
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2300);
+    } finally {
+      cleanup();
+      device.destroy();
+      vi.useRealTimers();
+      fetch.mockRestore();
+    }
+  });
+
+  test('should send the setpoint and restore the Heat mode when the BLU Trv thermostat changes', async () => {
+    shellyPlatform.config.enableBleDiscover = true;
+    const gateway = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellyblugwg3-34CDB077BCD4.json'));
+    expect(gateway).toBeDefined();
+    if (!gateway) return;
+    gateway.name = `${gateway.name} thermostat`;
+    for (const bthomeDevice of gateway.bthomeDevices.values()) bthomeDevice.name = `${bthomeDevice.name} thermostat`;
+    const trv = Array.from(gateway.bthomeDevices.values()).find((bthomeDevice) => bthomeDevice.blutrv_id === 201);
+    expect(trv?.model).toBe('Shelly BLU Trv');
+    if (!trv) return;
+    const fetch = vi.mocked(shellyFetch).mockResolvedValue({});
+    try {
+      await shelly.addDevice(gateway);
+      await waitBridged(gateway);
+      const endpoint = shellyPlatform.bluBridgedDevices.get(trv.addr)!;
+      expect(endpoint).toBeDefined();
+      expect(endpoint.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Heat);
+      // Fake only the timers of the delayed requests, once matter.js has added the endpoints
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fetch.mockClear();
+
+      // Two changes within the delay send only the last setpoint
+      await endpoint.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 1800);
+      await endpoint.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 1950);
+      vi.advanceTimersByTime(4999);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, gateway.host, gateway.port, 'BluTrv.Call', {
+        id: 201,
+        method: 'Trv.SetTarget',
+        params: { id: 0, target_C: 19.5 },
+      });
+
+      // The BLU Trv cannot be turned off: the system mode goes back to Heat without any request
+      await endpoint.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Off);
+      expect(endpoint.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
+      vi.advanceTimersByTime(5000);
+      vi.useRealTimers();
+      await flushAsync();
+      expect(endpoint.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Heat);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      cleanup();
+      gateway.destroy();
+      vi.useRealTimers();
+      fetch.mockRestore();
+    }
   });
 
   it('should load and save the stored devices', async () => {
