@@ -685,8 +685,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           let level = batteryComponent.hasProperty('level') ? batteryComponent.getValue('level') : undefined;
           level = isValidNumber(level, 0, 100) ? level : undefined;
           let status = PowerSource.BatChargeLevel.Ok;
-          if (level && level < 10) status = PowerSource.BatChargeLevel.Critical;
-          else if (level && level < 20) status = PowerSource.BatChargeLevel.Warning;
+          if (level !== undefined && level < 10) status = PowerSource.BatChargeLevel.Critical;
+          else if (level !== undefined && level < 20) status = PowerSource.BatChargeLevel.Warning;
           let voltage = batteryComponent.hasProperty('voltage') ? batteryComponent.getValue('voltage') : undefined;
           voltage = isValidNumber(voltage, 0, 12) ? Math.round(voltage * 1000) : undefined;
           if (batteryComponent.hasProperty('charging')) {
@@ -701,11 +701,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (devicepowerComponent.hasProperty('battery') && isValidObject(devicepowerComponent.getValue('battery'), 2)) {
             const battery = devicepowerComponent.getValue('battery') as { V: number; percent: number };
             if (isValidNumber(battery.V, 0, 12) && isValidNumber(battery.percent, 0, 100)) {
-              mbDevice.createDefaultPowerSourceReplaceableBatteryClusterServer(
-                battery.percent,
-                battery.percent > 20 ? PowerSource.BatChargeLevel.Ok : PowerSource.BatChargeLevel.Critical,
-                battery.V * 1000,
-              );
+              mbDevice.createDefaultPowerSourceReplaceableBatteryClusterServer(battery.percent, this.batteryOf(device).status, battery.V * 1000);
             }
           } else {
             // No battery reported: the device has no power source other than the grid (e.g. shellywalldisplay), regardless of the transient external.present value

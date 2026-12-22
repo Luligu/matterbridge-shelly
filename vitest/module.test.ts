@@ -764,6 +764,48 @@ describe('ShellyPlatform', () => {
     shellyHt.destroy();
   });
 
+  test('should report a Critical battery when a device is added with the battery at 0%', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellyht-703523.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} battery empty`;
+    device.getComponent('battery')?.setValue('level', 0);
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batPercentRemaining')).toBe(0);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batChargeLevel')).toBe(PowerSource.BatChargeLevel.Critical);
+    } finally {
+      cleanup();
+      device.destroy();
+    }
+  });
+
+  test.each([
+    { percent: 0, status: PowerSource.BatChargeLevel.Critical },
+    { percent: 9, status: PowerSource.BatChargeLevel.Critical },
+    { percent: 10, status: PowerSource.BatChargeLevel.Warning },
+    { percent: 19, status: PowerSource.BatChargeLevel.Warning },
+    { percent: 20, status: PowerSource.BatChargeLevel.Ok },
+  ])('should report charge level $status when a device is added with devicepower:0 at $percent%', async ({ percent, status }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellyplusht-FCB467261FD4.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} battery ${percent}`;
+    device.getComponent('devicepower:0')?.setValue('battery', { V: 5.5, percent });
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batPercentRemaining')).toBe(percent * 2);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batChargeLevel')).toBe(status);
+    } finally {
+      cleanup();
+      device.destroy();
+    }
+  });
+
   it('should keep the smoke alarm PowerSource updated with the PowerSource entity blacklisted', async () => {
     expect(shellyPlatform).toBeDefined();
     shellyPlatform.config.enableMdnsDiscover = false;
