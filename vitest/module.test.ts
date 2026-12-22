@@ -11,7 +11,7 @@ const NAME = 'Platform';
 const MATTER_PORT = 6000;
 const MATTER_CREATE_ONLY = false;
 
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
@@ -57,6 +57,7 @@ import {
   stopServerNode,
 } from 'matterbridge/test-utils/vitest';
 import { waiter } from 'matterbridge/utils';
+import { onTestFinished } from 'vitest';
 
 import { CoiotServer } from '../src/coiotServer.js';
 import { type DiscoveredDevice, MdnsScanner } from '../src/mdnsScanner.js';
@@ -162,6 +163,17 @@ describe('ShellyPlatform', () => {
 
   const waitBridged = async (device: ShellyDevice): Promise<void> => {
     await waiter(`Shelly ${device.id} bridged`, () => shellyPlatform.bridgedDevices.has(device.id), true, 5000, 10);
+  };
+
+  // Add a device from the mock folder with a unique name, so the endpoint ids don't collide between the tests
+  const addMockDevice = async (id: string, suffix: string): Promise<{ shellyDevice: ShellyDevice; device: MatterbridgeEndpoint }> => {
+    onTestFinished(cleanup);
+    const shellyDevice = await ShellyDevice.create(shelly, (shellyPlatform as any).log, path.join('src', 'mock', `${id}.json`));
+    if (!shellyDevice) throw new Error(`Failed to create ${id}`);
+    shellyDevice.name = `${shellyDevice.name} ${suffix}`;
+    await shelly.addDevice(shellyDevice);
+    await waitBridged(shellyDevice);
+    return { shellyDevice, device: shellyPlatform.bridgedDevices.get(id)! };
   };
 
   beforeAll(async () => {
@@ -840,6 +852,40 @@ describe('ShellyPlatform', () => {
     shellyPlatform.config.deviceEntityBlackList = {};
     cleanup();
     shellySmoke.destroy();
+  });
+
+  it('should report the smoke alarm when the status of a Gen 1 device changes', async () => {
+    const { shellyDevice, device } = await addMockDevice('shellysmoke-XXXXXXXXXXXX', 'status');
+    const smoke = device.getChildEndpointById('smoke');
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+
+    shellyDevice.onUpdate({ smoke: true });
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Critical);
+
+    shellyDevice.onUpdate({ smoke: false });
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+  });
+
+  it('should report the smoke alarm when it is the first CoIoT message of a Gen 1 device', async () => {
+    const { shellyDevice, device } = await addMockDevice('shellysmoke-XXXXXXXXXXXX', 'coiot');
+    const smoke = device.getChildEndpointById('smoke');
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+
+    const citd = JSON.parse(readFileSync(path.join('src', 'mock', 'shellysmoke-XXXXXXXXXXXX.coap.citd.json'), 'utf8'));
+    const descriptions = shelly.coapServer.parseDescription(citd);
+    const emitSmoke = (value: number): void => {
+      shelly.coapServer.emit('coapupdate', shellyDevice.host, shelly.coapServer.parseStatus(descriptions, { G: [[0, 6105, value]] }));
+    };
+
+    emitSmoke(1);
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Critical);
+
+    emitSmoke(0);
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
   });
 
   it('should add shellyprorgbwwpm mode rgbctt', async () => {

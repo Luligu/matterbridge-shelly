@@ -501,8 +501,8 @@ describe('ShellyPlatform', () => {
         if (!endpoint) return;
         expect(device.getComponent('smoke')).not.toBeUndefined();
         expect(endpoint.getChildEndpointByOriginalId('smoke')).not.toBeUndefined();
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'alarm', false);
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'alarm', true);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'smoke', false);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'smoke', true);
 
         // The smoke child PowerSource starts from the device battery and follows the bridged node PowerSource
         const smoke = endpoint.getChildEndpointByOriginalId('smoke');

@@ -637,7 +637,7 @@ export class CoiotServer extends EventEmitter<CoiotServerEvents> {
           if (s.D === 'flood' && b.D.startsWith('sensor')) desc.push({ id: s.I, component: 'flood', property: 'flood', range: s.R }); // SHWT-1
 
           // smoke component
-          if (s.D === 'smoke' && b.D.startsWith('sensor')) desc.push({ id: s.I, component: 'smoke', property: 'alarm', range: s.R }); // SHSM-01
+          if (s.D === 'smoke' && b.D.startsWith('sensor')) desc.push({ id: s.I, component: 'smoke', property: 'smoke', range: s.R }); // SHSM-01
 
           // temperature component
           if (s.D === 'extTemp' && s.U === 'C' && b.D.startsWith('sensor')) desc.push({ id: s.I, component: 'temperature', property: 'tC', range: s.R }); // SHHT-1

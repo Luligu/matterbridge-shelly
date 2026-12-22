@@ -569,7 +569,7 @@ describe('Coap scanner', () => {
         sensor_error: false,
       },
       smoke: {
-        alarm: false,
+        smoke: false,
       },
       temperature: {
         tC: 21.75,

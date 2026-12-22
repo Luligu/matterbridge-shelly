@@ -279,8 +279,8 @@ export function shellyUpdateHandler(
   if (shellyComponent.name === 'Gas' && property === 'alarm_state' && isValidString(value)) {
     void endpoint.setAttribute(BooleanState.id, 'stateValue', value === 'none', shellyDevice.log);
   }
-  // Update for Smoke
-  if (shellyComponent.name === 'Smoke' && property === 'alarm' && isValidBoolean(value)) {
+  // Update for Smoke (smoke for Gen 1, alarm for Gen 2+)
+  if (shellyComponent.name === 'Smoke' && (property === 'smoke' || property === 'alarm') && isValidBoolean(value)) {
     // void endpoint.setAttribute(BooleanState.id, 'stateValue', !value, shellyDevice.log);
     void endpoint.setAttribute(SmokeCoAlarm.id, 'smokeState', value ? SmokeCoAlarm.AlarmState.Critical : SmokeCoAlarm.AlarmState.Normal, shellyDevice.log);
   }
