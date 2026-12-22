@@ -63,10 +63,10 @@ If you like this project and find it useful, please consider giving it a star on
 - [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
 - [package]: Remove the `multicast-dns` and `@types/multicast-dns` dependencies.
 - [agents]: Update `AGENTS.md` to v.1.0.16.
-- [package]: Bump `oxfmt` to v.0.82.0.
-- [package]: Bump `oxlint` to v.1.97.0.
+- [package]: Bump `oxfmt` to v.0.84.0.
+- [package]: Bump `oxlint` to v.1.99.0.
 - [agents]: Update `.agents/README.md` to v.1.0.8.
-- [vscode]: Update `.vscode/settings.json` to v.1.0.22.
+- [vscode]: Update `.vscode/settings.json` to v.1.0.23.
 - [config]: Update `SHARED-AGENTS.md` to v.1.0.2.
 - [switch] [light] [cover] [thermostat]: Forward the executed `identify`, `on` and `off` commands with `subscribeCommand()` instead of `addCommandHandler()`: a Toggle is forwarded as the `On()` or `Off()` it delegates to.
 - [light]: Forward the executed `moveToLevel` and `moveToLevelWithOnOff` commands with `subscribeCommand()` instead of `addCommandHandler()`: the level clipped to MinLevel and MaxLevel is sent and a `moveToLevel` skipped while off (ExecuteIfOff = 0) is no longer forwarded.
@@ -74,9 +74,18 @@ If you like this project and find it useful, please consider giving it a star on
 - [light]: Forward the executed `moveToColorTemperature` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColorTemperature`, `stepColorTemperature` and `stopMoveStep`. With managed transitions disabled, moves and steps send the final color temperature immediately, and `stopMoveStep` resends the current temperature in color temperature mode.
 - [light]: Forward the executed `moveToHue`, `moveToSaturation` and `moveToHueAndSaturation` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveSaturation`, `stepHue`, `stepSaturation` and `stopMoveStep` in hue and saturation mode. Steps send the final CurrentHue and CurrentSaturation immediately, `moveSaturation` sends the 254 or 0 Matterbridge sets, `moveHue` sends nothing and logs a warning (no end point), and `stopMoveStep` resends the current color.
 - [light]: Forward the executed `moveToColor` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColor`, `stepColor` and `stopMoveStep` in xy mode. With managed transitions disabled, steps send the final CurrentX and CurrentY immediately as RGB, `moveColor` sends the end point Matterbridge sets, each axis with a nonzero rate at its CurrentX/CurrentY limit (both rates zero resend the current color of the active color mode), and `stopMoveStep` resends the current color. The Shelly color update keeps the hue and saturation mode (most controllers, i.e. Apple Home, do not support xy), so `stepColor` and `moveColor` start from the xy converted from hue and saturation.
-- [package]: Bump `ws` to v.8.23.2.
+- [package]: Bump `ws` to v.8.23.4.
 - [package]: Bump `@types/node` to v.26.6.12.
 - [agents]: Update `.agents/rules/chip-tests.instructions.md`, `.claude/rules/chip-tests/chip-tests.instructions.md` and `.github/instructions/chip-tests/chip-tests.instructions.md` to v.1.0.2.
+- [package]: Bump `oxlint-tsgolint` to v.7.1.2000.
+- [package]: Bump `typescript` to v.7.1.2.
+- [agents]: Update `.agents/rules/testing.instructions.md`, `.claude/rules/testing/testing.instructions.md` and `.github/instructions/testing/testing.instructions.md` to v.1.0.9.
+- [agents]: Update `.claude/settings.json` to v.1.0.13.
+- [codex]: Update `.codex/config.toml` to v.1.0.10.
+- [styleguide]: Update `STYLEGUIDE.md` to v.1.2.0.
+- [config]: Update `src/shellyDevice.ts`.
+- [config]: Update `src/wsClient.ts`.
+- [config]: Update `vitest/wsClient.test.ts`.
 
 ### Fixed
 
