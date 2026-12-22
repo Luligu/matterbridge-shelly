@@ -89,6 +89,7 @@ If you like this project and find it useful, please consider giving it a star on
 
 ### Fixed
 
+- [badges]: Retry HTTP 409 conflicts when multiple repositories update the shared Gist.
 - [cli]: Reject timeouts above the Node.js timer limit in `shelly-lnm` and `shelly-udp`.
 - [light]: `moveToLevelWithOnOff`, `moveWithOnOff` and `stepWithOnOff` send `On()` with the level above MinLevel and `Off()` at MinLevel: a Shelly does not change its on/off state with the brightness alone.
 - [light]: Keep the exact Matter level when the Shelly brightness update is the echo of a `Level()` command (i.e. level 1 no longer comes back as 3), with the `matterToShelly()` and `shellyToMatter()` helpers.
