@@ -10,9 +10,9 @@ const MATTER_CREATE_ONLY = false;
 
 import path from 'node:path';
 
-import type { MatterbridgeEndpoint, PlatformMatterbridge } from 'matterbridge';
+import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, hk, idn, LogLevel, nf, rs, zb } from 'matterbridge/logger';
-import { ColorControl, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
+import { ColorControl, ElectricalEnergyMeasurement, ElectricalPowerMeasurement, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import {
   addMatterbridge,
@@ -40,7 +40,7 @@ import { ShellyComponent } from '../src/shellyComponent.js';
 import { ShellyDevice } from '../src/shellyDevice.js';
 import { ShellyProperty } from '../src/shellyProperty.js';
 import { UdpServer } from '../src/udpServer.js';
-import { shellyUpdateHandler, updateShellyColorTemperature } from '../src/updateHandler.js';
+import { findChildEndpointById, shellyUpdateHandler, updateShellyColorTemperature } from '../src/updateHandler.js';
 import { WsClient } from '../src/wsClient.js';
 import { WsServer } from '../src/wsServer.js';
 
@@ -294,6 +294,79 @@ describe('ShellyPlatform', () => {
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'input:0', 'event_cnt', 1);
         device.getComponent('input:0')?.setValue('event', 'L'); // Long
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'input:0', 'event_cnt', 1);
+      });
+    }
+
+    if (shellyId.id === 'shellypro3em-A0DD6CA0C27C') {
+      it(`should nest the phase endpoints under the em:0 Tree Topology total`, async () => {
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        // Device Library § 14.9.6.1 (figure 31): em:0 (total) is a Tree Topology endpoint whose PartsList holds the three phases
+        const em0 = endpoint.getChildEndpointById('em:0');
+        expect(em0).not.toBeUndefined();
+        if (!em0) return;
+        expect(featuresFor(em0, 'powerTopology')).toEqual(expect.objectContaining({ treeTopology: true, nodeTopology: false }));
+        const phases = ['em:1', 'em:2', 'em:3'].map((id) => em0.getChildEndpointById(id));
+        expect(phases.map((phase) => phase?.id)).toEqual(['em:1', 'em:2', 'em:3']);
+        expect(em0.getAttribute('descriptor', 'partsList')).toEqual(phases.map((phase) => phase?.number));
+        expect(['em:1', 'em:2', 'em:3'].map((id) => endpoint?.getChildEndpointById(id))).toEqual([undefined, undefined, undefined]);
+        expect(findChildEndpointById(endpoint, 'em:2')).toBe(phases[1]);
+        expect(findChildEndpointById(endpoint, 'unknown')).toBeUndefined();
+      });
+
+      it(`should route the phase updates to the nested phase endpoints`, async () => {
+        expect(device).not.toBeUndefined();
+        if (!device) return;
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const phaseB = findChildEndpointById(endpoint, 'em:2');
+        expect(phaseB).not.toBeUndefined();
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'em:0', 'b_act_power', 123.4);
+        await flushAsync();
+        expect(phaseB?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(123400);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'em:3', 'act_power', 56.7);
+        await flushAsync();
+        expect(findChildEndpointById(endpoint, 'em:3')?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(56700);
+      });
+
+      it(`should list the total and the nested phases in the bridged node PartsList and PowerSource EndpointList`, async () => {
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const root = endpoint;
+        const meters = ['em:0', 'em:1', 'em:2', 'em:3'].map((id) => findChildEndpointById(root, id)?.number);
+        expect(meters).not.toContain(undefined);
+        // Device Library § 2.5.6: a Bridged Node lists all its descendants, not only its direct children
+        expect(endpoint.getAttribute('descriptor', 'partsList')).toEqual(expect.arrayContaining(meters));
+        // Core § 11.7.7.32: the list includes the endpoint of the PowerSource cluster and all the endpoints it powers
+        expect(endpoint.getAttribute(PowerSource.id, 'endpointList')).toEqual(expect.arrayContaining([endpoint.number, ...meters]));
+      });
+
+      it(`should configure the total and the nested phase endpoints in onConfigure`, async () => {
+        if (!device || !endpoint) throw new Error('Missing triphase fixture');
+        const root = endpoint;
+        const meters = [
+          { id: 'em:0', power: 600, energy: 6000 },
+          { id: 'em:1', power: 100, energy: 1000 },
+          { id: 'em:2', power: 200, energy: 2000 },
+          { id: 'em:3', power: 300, energy: 3000 },
+        ].map((meter) => ({ ...meter, child: findChildEndpointById(root, meter.id) }));
+        for (const { id, power, energy } of meters) {
+          device.getComponent(id)?.setValue('act_power', power);
+          device.getComponent(id)?.setValue('total_act_energy', energy);
+        }
+        await flushAsync();
+        // Overwrite what the live updates wrote, so only onConfigure() can restore the values
+        for (const { child } of meters) {
+          await child?.setAttribute(ElectricalPowerMeasurement.id, 'activePower', null);
+          await child?.setAttribute(ElectricalEnergyMeasurement.id, 'cumulativeEnergyImported', null);
+          expect(child?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBeNull();
+        }
+        await shellyPlatform.onConfigure();
+        await flushAsync();
+        for (const { child, power, energy } of meters) {
+          expect(child?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(power * 1000);
+          expect(child?.getAttribute(ElectricalEnergyMeasurement.id, 'cumulativeEnergyImported')).toEqual(expect.objectContaining({ energy: energy * 1000 }));
+        }
       });
     }
 
