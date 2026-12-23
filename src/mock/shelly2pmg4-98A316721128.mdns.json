@@ -60,7 +60,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.75"
+      "data": "192.168.68.63"
     },
     {
       "name": "2PM Gen4._http._tcp.local",
@@ -81,7 +81,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=4", "app=S2PMG4", "ver=1.7.5"]
+      "data": ["gen=4"]
     },
     {
       "name": "2PM-Gen4.local",
@@ -89,7 +89,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.75"
+      "data": "192.168.68.63"
     }
   ]
 }

@@ -3,11 +3,11 @@
     "name": "Dining room Shutter",
     "id": "shellyplus2pm-1c692044f140",
     "mac": "1C692044F140",
-    "slot": 1,
+    "slot": 0,
     "model": "SNSW-102P16EU",
     "gen": 2,
-    "fw_id": "20260311-095847/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143035/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "Plus2PM",
     "auth_en": false,
     "auth_domain": null,
@@ -99,7 +99,7 @@
       "device": {
         "name": "Dining room Shutter",
         "mac": "1C692044F140",
-        "fw_id": "20260311-095847/1.7.5-g9979d16",
+        "fw_id": "20261026-143035/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false,
         "profile": "cover",
@@ -129,7 +129,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 41
+      "cfg_rev": 42
     },
     "wifi": {
       "ap": {
@@ -181,18 +181,18 @@
       "source": "init",
       "state": "stopped",
       "apower": 0,
-      "voltage": 233.9,
+      "voltage": 233.7,
       "current": 0,
       "pf": 0,
       "freq": 50,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361440
+        "minute_ts": 1795954740
       },
       "temperature": {
-        "tC": 59.9,
-        "tF": 139.8
+        "tC": 56.5,
+        "tF": 133.7
       },
       "pos_control": false,
       "last_direction": "close"
@@ -211,23 +211,23 @@
     "sys": {
       "mac": "1C692044F140",
       "restart_required": false,
-      "time": "13:04",
-      "unixtime": 1779361483,
-      "last_sync_ts": 1779361388,
-      "uptime": 3630088,
-      "ram_size": 263984,
-      "ram_free": 107544,
-      "ram_min_free": 83068,
+      "time": "13:19",
+      "unixtime": 1795954753,
+      "last_sync_ts": 1795954663,
+      "uptime": 1200523,
+      "ram_size": 263944,
+      "ram_free": 108264,
+      "ram_min_free": 71588,
       "fs_size": 393216,
       "fs_free": 110592,
-      "cfg_rev": 41,
+      "cfg_rev": 42,
       "kvs_rev": 0,
       "schedule_rev": 4,
       "webhook_rev": 1,
       "btrelay_rev": 0,
       "available_updates": {},
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.70.20",
@@ -241,7 +241,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 41,
+  "cfg_rev": 42,
   "offset": 0,
   "total": 0
 }

@@ -65,7 +65,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": ["gen=2", "app=PlusHT", "ver=1.7.4"]
+      "data": ["gen=2", "app=PlusHT", "ver=1.7.6"]
     },
     {
       "name": "_services._dns-sd._udp.local",

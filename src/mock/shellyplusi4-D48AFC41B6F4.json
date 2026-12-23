@@ -3,11 +3,11 @@
     "name": "i4 DC Plus",
     "id": "shellyplusi4-d48afc41b6f4",
     "mac": "D48AFC41B6F4",
-    "slot": 0,
+    "slot": 1,
     "model": "SNSN-0D24X",
     "gen": 2,
-    "fw_id": "20260311-095904/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143003/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "PlusI4",
     "auth_en": false,
     "auth_domain": null,
@@ -15,7 +15,7 @@
   },
   "settings": {
     "ble": {
-      "enable": false,
+      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -73,7 +73,7 @@
       "device": {
         "name": "i4 DC Plus",
         "mac": "D48AFC41B6F4",
-        "fw_id": "20260311-095904/1.7.5-g9979d16",
+        "fw_id": "20261026-143003/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false,
         "addon_type": null
@@ -100,7 +100,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 34
+      "cfg_rev": 36
     },
     "wifi": {
       "ap": {
@@ -169,37 +169,37 @@
     "sys": {
       "mac": "D48AFC41B6F4",
       "restart_required": false,
-      "time": "13:16",
-      "unixtime": 1779362194,
-      "last_sync_ts": 1779360864,
-      "uptime": 3729510,
-      "ram_size": 251164,
-      "ram_free": 130608,
-      "ram_min_free": 108728,
+      "time": "13:22",
+      "unixtime": 1795954953,
+      "last_sync_ts": 1795954384,
+      "uptime": 1200748,
+      "ram_size": 265656,
+      "ram_free": 110496,
+      "ram_min_free": 70476,
       "fs_size": 393216,
       "fs_free": 126976,
-      "cfg_rev": 34,
+      "cfg_rev": 36,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 1,
       "available_updates": {},
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.72",
+      "sta_ip": "192.168.68.93",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -59
+      "rssi": -53
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 34,
+  "cfg_rev": 36,
   "offset": 0,
   "total": 0
 }

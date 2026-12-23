@@ -3,7 +3,7 @@
  * @description This file contains the commandHandler for ShellyPlatform.
  * @author Luca Liguori
  * @created 2024-12-03
- * @version 1.2.0
+ * @version 1.2.1
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -42,12 +42,63 @@ import {
   Thermostat,
   WindowCovering,
 } from 'matterbridge/matter/clusters';
-import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, rgbColorToHslColor } from 'matterbridge/utils';
+import { isValidArray, isValidBoolean, isValidNumber, isValidObject, isValidString, kelvinToMired, luxToMatter } from 'matterbridge/utils';
 
+import { matterToShelly, rgbToMatterHueSaturation, shellyToMatter } from './helpers.js';
 import type { ShellyPlatform } from './module.js';
 import { isLightComponent, isSwitchComponent } from './shellyComponent.js';
 import type { ShellyDevice } from './shellyDevice.js';
 import type { ShellyData, ShellyDataType } from './shellyTypes.js';
+
+/**
+ * Report the Shelly light's native temperature and color mode together.
+ *
+ * @param {MatterbridgeEndpoint} endpoint - The bridged light endpoint.
+ * @param {ShellyDataType} temperature - The Shelly temperature in kelvin. Values outside the Shelly protocol range are ignored.
+ * @param {ShellyDevice} device - The Shelly device that reported the temperature.
+ * @returns {Promise<void>} Resolves after applying the temperature within the advertised Matter bounds.
+ */
+export async function updateShellyColorTemperature(endpoint: MatterbridgeEndpoint, temperature: ShellyDataType, device: ShellyDevice): Promise<void> {
+  if (!isValidNumber(temperature, 2700, 6500) || !endpoint.hasClusterServer(ColorControl)) return;
+
+  const minMireds = endpoint.getAttribute(ColorControl, 'colorTempPhysicalMinMireds');
+  const maxMireds = endpoint.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds');
+  if (minMireds === undefined || maxMireds === undefined) return;
+
+  const colorTemperatureMireds = Math.min(maxMireds, Math.max(minMireds, kelvinToMired(temperature)));
+  endpoint.log.debug(`ColorTemp for ${device.model}: colorTemperature:${temperature} => colorTemperatureMireds:${colorTemperatureMireds}`);
+  await endpoint.setCluster(
+    ColorControl,
+    { colorMode: ColorControl.ColorMode.ColorTemperatureMireds, enhancedColorMode: ColorControl.EnhancedColorMode.ColorTemperatureMireds, colorTemperatureMireds },
+    device.log,
+  );
+}
+
+/**
+ * Get all the endpoints at any depth below the given endpoint, each parent before its children.
+ *
+ * @param {MatterbridgeEndpoint} endpoint - The endpoint whose descendants are collected.
+ * @returns {MatterbridgeEndpoint[]} The descendants, without the endpoint itself.
+ */
+export function getDescendantEndpoints(endpoint: MatterbridgeEndpoint): MatterbridgeEndpoint[] {
+  return endpoint.getChildEndpoints().flatMap((child) => [child, ...getDescendantEndpoints(child)]);
+}
+
+/**
+ * Find a child endpoint by id at any depth below the device, so nested endpoints (the triphase em:1/em:2/em:3 phases under em:0) are found too.
+ *
+ * @param {MatterbridgeEndpoint} endpoint - The endpoint whose descendants are searched.
+ * @param {string} id - The id of the child endpoint to find.
+ * @returns {MatterbridgeEndpoint | undefined} The first matching descendant, or undefined when none matches.
+ */
+export function findChildEndpointById(endpoint: MatterbridgeEndpoint, id: string): MatterbridgeEndpoint | undefined {
+  for (const child of endpoint.getChildEndpoints()) {
+    if (child.id === id) return child;
+    const nested = findChildEndpointById(child, id);
+    if (nested) return nested;
+  }
+  return undefined;
+}
 
 /**
  * Handles updates from Shelly devices and updates the corresponding Matterbridge endpoint.
@@ -72,8 +123,8 @@ export function shellyUpdateHandler(
 ): void {
   let endpoint: MatterbridgeEndpoint | undefined;
   if (endpointName === 'PowerSource') endpoint = matterbridgeDevice;
-  endpoint ??= matterbridgeDevice.getChildEndpointById(endpointName ?? component);
-  endpoint ??= matterbridgeDevice.getChildEndpointById(component.replace(':', ''));
+  endpoint ??= findChildEndpointById(matterbridgeDevice, endpointName ?? component);
+  endpoint ??= findChildEndpointById(matterbridgeDevice, component.replace(':', ''));
   if (!endpoint) {
     shellyDevice.log.debug(`shellyUpdateHandler error: endpoint ${component} not found for shelly device ${dn}${shellyDevice?.id}${db}`);
     return;
@@ -91,9 +142,12 @@ export function shellyUpdateHandler(
   if ((isLightComponent(shellyComponent) || isSwitchComponent(shellyComponent)) && property === 'state' && isValidBoolean(value)) {
     void endpoint.setAttribute(OnOff.id, 'onOff', value, shellyDevice.log);
   }
-  // Update brightness
+  // Update brightness: skip the echo of a Level() already sent, so the exact Matter level is kept (i.e. level 1 sent as 1% would come back as 3)
   if (isLightComponent(shellyComponent) && (property === 'gain' || property === 'brightness') && isValidNumber(value, 0, 100)) {
-    void endpoint.setAttribute(LevelControl.id, 'currentLevel', Math.max(Math.min(Math.round((value / 100) * 254), 254), 1), shellyDevice.log);
+    const currentLevel = endpoint.getAttribute(LevelControl, 'currentLevel');
+    if (typeof currentLevel !== 'number' || matterToShelly(currentLevel) !== value) {
+      void endpoint.setAttribute(LevelControl.id, 'currentLevel', shellyToMatter(value), shellyDevice.log);
+    }
   }
   // Update color gen 1
   if (isLightComponent(shellyComponent) && ['red', 'green', 'blue'].includes(property) && isValidNumber(value, 0, 255)) {
@@ -103,47 +157,23 @@ export function shellyUpdateHandler(
     const green = property === 'green' ? value : (shellyComponent.getValue('green') as number);
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const blue = property === 'blue' ? value : (shellyComponent.getValue('blue') as number);
-    const hsl = rgbColorToHslColor({ r: red, g: green, b: blue });
-    matterbridgeDevice.log.debug(`ColorRgbToHsl: R:${red} G:${green} B:${blue} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
+    const { hue, saturation } = rgbToMatterHueSaturation({ r: red, g: green, b: blue });
+    matterbridgeDevice.log.debug(`ColorRgbToHsv: R:${red} G:${green} B:${blue} => Hue:${hue} Saturation:${saturation}`);
     if (shellyDevice.colorUpdateTimeout) clearTimeout(shellyDevice.colorUpdateTimeout);
     shellyDevice.colorUpdateTimeout = setTimeout(() => {
-      const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-      const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-      /* v8 ignore next cause hue is always clamped to 0-254 above, so it is always a valid number */
-      if (isValidNumber(hue, 0, 254)) void endpoint?.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
-      /* v8 ignore next cause saturation is always clamped to 0-254 above, so it is always a valid number */
+      // White and gray have no hue: with saturation 0 the current hue is kept, so a following saturation command starts from the hue the controller set
+      if (saturation > 0) void endpoint?.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+      /* v8 ignore next cause saturation is always clamped to 0-254 by rgbToMatterHueSaturation(), so it is always a valid number */
       if (isValidNumber(saturation, 0, 254)) void endpoint?.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
+      // Matter 1.6.1 Application Cluster § 3.2.7.13: a new ColorMode value is copied to EnhancedColorMode
       void endpoint?.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+      void endpoint?.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
     }, shellyDevice.colorUpdateTimeoutMs).unref();
   }
-  // Update colorTemp gen 1
-  if (isLightComponent(shellyComponent) && property === 'temp' && isValidNumber(value, 2700, 6500)) {
-    const minValue = shellyDevice.model === 'SHBDUO-1' ? 2700 : 3000;
-    const maxValue = 6500;
-    const minMatterTemp = 147;
-    const maxMatterTemp = 500;
-    const matterTemp = Math.max(Math.min(Math.round(((value - minValue) / (maxValue - minValue)) * (minMatterTemp - maxMatterTemp) + maxMatterTemp), maxMatterTemp), minMatterTemp);
-    matterbridgeDevice.log.debug(`ColorTemp for ${shellyDevice.model}: colorTemperature:${value} => colorTemperatureMireds:${matterTemp}`);
-    void endpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'colorTemperatureMireds', matterTemp, shellyDevice.log);
-  }
-  // Update colorTemp gen 2+
-  if (isLightComponent(shellyComponent) && property === 'ct' && isValidNumber(value, 2700, 6500)) {
-    let minValue = 2700;
-    let maxValue = 6500;
-    const range = shellyComponent.getProperty('ct_range')?.value;
-    if (isValidArray(range, 2, 2) && isValidNumber(range[0], 2700, 6500) && isValidNumber(range[1], 2700, 6500)) {
-      minValue = range[0];
-      maxValue = range[1];
-    }
-    const minMatterTemp = 147;
-    const maxMatterTemp = 500;
-    const matterTemp = Math.max(Math.min(Math.round(((value - minValue) / (maxValue - minValue)) * (minMatterTemp - maxMatterTemp) + maxMatterTemp), maxMatterTemp), minMatterTemp);
-    matterbridgeDevice.log.debug(`ColorTemp for ${shellyDevice.model}: colorTemperature:${value} => colorTemperatureMireds:${matterTemp}`);
-    void endpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.ColorTemperatureMireds, shellyDevice.log);
-    void endpoint.setAttribute(ColorControl.id, 'colorTemperatureMireds', matterTemp, shellyDevice.log);
+  // Report native color temperature from Gen 1 (temp) and Gen 2+ (ct).
+  // A Gen 1 light in its color profile keeps the hue and saturation mode, as in onConfigure(): its temp update is not reported.
+  if (isLightComponent(shellyComponent) && (property === 'ct' || (property === 'temp' && shellyDevice.profile !== 'color'))) {
+    void updateShellyColorTemperature(endpoint, value, shellyDevice);
   }
   // Update color gen 2+
   if (
@@ -154,15 +184,15 @@ export function shellyUpdateHandler(
     isValidNumber(value[1], 0, 255) &&
     isValidNumber(value[2], 0, 255)
   ) {
-    const hsl = rgbColorToHslColor({ r: value[0], g: value[1], b: value[2] });
-    matterbridgeDevice.log.debug(`ColorRgbToHsl: R:${value[0]} G:${value[1]} B:${value[2]} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
-    const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-    const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-    /* v8 ignore next cause hue is always clamped to 0-254 above, so it is always a valid number */
-    if (isValidNumber(hue, 0, 254)) void endpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
-    /* v8 ignore next cause saturation is always clamped to 0-254 above, so it is always a valid number */
+    const { hue, saturation } = rgbToMatterHueSaturation({ r: value[0], g: value[1], b: value[2] });
+    matterbridgeDevice.log.debug(`ColorRgbToHsv: R:${value[0]} G:${value[1]} B:${value[2]} => Hue:${hue} Saturation:${saturation}`);
+    // White and gray have no hue: with saturation 0 the current hue is kept, so a following saturation command starts from the hue the controller set
+    if (saturation > 0) void endpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+    /* v8 ignore next cause saturation is always clamped to 0-254 by rgbToMatterHueSaturation(), so it is always a valid number */
     if (isValidNumber(saturation, 0, 254)) void endpoint.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
+    // Matter 1.6.1 Application Cluster § 3.2.7.13: a new ColorMode value is copied to EnhancedColorMode
     void endpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+    void endpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
   }
   // Update Input component with state
   if (shellyComponent.name === 'Input' && property === 'state' && isValidBoolean(value)) {
@@ -249,15 +279,14 @@ export function shellyUpdateHandler(
   if (shellyComponent.name === 'Gas' && property === 'alarm_state' && isValidString(value)) {
     void endpoint.setAttribute(BooleanState.id, 'stateValue', value === 'none', shellyDevice.log);
   }
-  // Update for Smoke
-  if (shellyComponent.name === 'Smoke' && property === 'alarm' && isValidBoolean(value)) {
+  // Update for Smoke (smoke for Gen 1, alarm for Gen 2+)
+  if (shellyComponent.name === 'Smoke' && (property === 'smoke' || property === 'alarm') && isValidBoolean(value)) {
     // void endpoint.setAttribute(BooleanState.id, 'stateValue', !value, shellyDevice.log);
     void endpoint.setAttribute(SmokeCoAlarm.id, 'smokeState', value ? SmokeCoAlarm.AlarmState.Critical : SmokeCoAlarm.AlarmState.Normal, shellyDevice.log);
   }
-  // Update for Lux
-  if (shellyComponent.name === 'Lux' && property === 'value' && isValidNumber(value, 0)) {
-    const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(value), 0xfffe), 0));
-    void endpoint.setAttribute(IlluminanceMeasurement.id, 'measuredValue', matterLux, shellyDevice.log);
+  // Gen 1 Lux and Gen 2+ Illuminance use the same MeasuredValue encoding (Matter 1.6.1 Application Cluster § 2.2.5.1).
+  if (((shellyComponent.name === 'Lux' && property === 'value') || (shellyComponent.name === 'Illuminance' && property === 'lux')) && isValidNumber(value, 0)) {
+    void endpoint.setAttribute(IlluminanceMeasurement.id, 'measuredValue', luxToMatter(value), shellyDevice.log);
   }
   // Update for Temperature when has value or tC
   if (shellyComponent.name === 'Temperature' && (property === 'value' || property === 'tC') && isValidNumber(value, -100, 100)) {
@@ -266,11 +295,6 @@ export function shellyUpdateHandler(
   // Update for Humidity when has value or rh
   if (shellyComponent.name === 'Humidity' && (property === 'value' || property === 'rh') && isValidNumber(value, 0, 100)) {
     void endpoint.setAttribute(RelativeHumidityMeasurement.id, 'measuredValue', Math.round(value * 100), shellyDevice.log);
-  }
-  // Update for Illuminance when has lux
-  if (shellyComponent.name === 'Illuminance' && property === 'lux' && isValidNumber(value, 0)) {
-    const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(value), 0xfffe), 0));
-    void endpoint.setAttribute(IlluminanceMeasurement.id, 'measuredValue', matterLux, shellyDevice.log);
   }
   // Update for vibration
   if (shellyComponent.name === 'Vibration' && property === 'vibration' && isValidBoolean(value)) {
@@ -397,9 +421,9 @@ export function shellyUpdateHandler(
       if (property === 'total_act_ret') property = 'total_act_ret_energy';
       // Set the voltage, current, active power and energy for phase A, B and C for triphase devices
       if (property.startsWith('a_') || property.startsWith('b_') || property.startsWith('c_')) {
-        if (property.startsWith('a_')) endpoint = matterbridgeDevice.getChildEndpointById('em:1');
-        if (property.startsWith('b_')) endpoint = matterbridgeDevice.getChildEndpointById('em:2');
-        if (property.startsWith('c_')) endpoint = matterbridgeDevice.getChildEndpointById('em:3');
+        if (property.startsWith('a_')) endpoint = findChildEndpointById(matterbridgeDevice, 'em:1');
+        if (property.startsWith('b_')) endpoint = findChildEndpointById(matterbridgeDevice, 'em:2');
+        if (property.startsWith('c_')) endpoint = findChildEndpointById(matterbridgeDevice, 'em:3');
         /* v8 ignore next cause is just a safety check, it should never happen that endpoint is not found */
         if (!endpoint) {
           shellyDevice.log.debug(`****shellyUpdateHandler error: endpoint not found for triphase shelly device ${dn}${shellyDevice?.id}${db}`);

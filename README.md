@@ -1,7 +1,7 @@
 # <img src="https://matterbridge.io/assets/matterbridge.svg" alt="Matterbridge Logo" width="64px" height="64px">&nbsp;&nbsp;&nbsp;Matterbridge shelly plugin &nbsp;&nbsp; <img src="https://matterbridge.io/assets/Shelly.svg" alt="Shelly logo" width="200" />
 
 [![npm version](https://img.shields.io/npm/v/matterbridge-shelly.svg)](https://www.npmjs.com/package/matterbridge-shelly)
-[![npm downloads](https://img.shields.io/npm/dt/matterbridge-shelly.svg)](https://www.npmjs.com/package/matterbridge-shelly)
+[![npm downloads](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Luligu/b21088ab9c9f2b119b42c33f0fef218d/raw/npm-matterbridge-shelly.json)](https://www.npmjs.com/package/matterbridge-shelly)
 [![Docker Version](https://img.shields.io/docker/v/luligu/matterbridge/latest?label=docker%20version)](https://hub.docker.com/r/luligu/matterbridge)
 [![Docker Pulls](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Luligu/b21088ab9c9f2b119b42c33f0fef218d/raw/docker.json)](https://hub.docker.com/r/luligu/matterbridge)
 ![Node.js CI](https://github.com/Luligu/matterbridge-shelly/actions/workflows/build.yml/badge.svg)
@@ -35,7 +35,7 @@ Features:
 - Shelly devices report Matter test vendor ID `0xfff1` and product ID `0x8000`, allowing Home Assistant to use `ha_entitylabel` endpoint labels when provided.
 - Devices expose Grid/Battery semantic tags for their own power supply. These tags do not classify the circuits measured by power meters.
 - Shellies are controlled locally, eliminating the need for cloud or MQTT (which can both be disabled).
-- Shelly Gen 1 devices are controlled using the CoIoT protocol (see the note below).
+- Shelly Gen 1 devices send CoIoT updates to Matterbridge's built-in CoAP listener (see the note below).
 - Shelly Gen 2, Gen 3 and Gen 4 devices are controlled using WebSocket. Starting with release 2.6.0, it is possible to use [RPC over UDP](README.md#how-to-configure-rpc-over-udp) instead of websocket.
 - The Matter device takes the name configured in the Shelly device's web page (each Shelly device must have a different name).
 - Each device can be excluded or included using its name, id or mac address. Refer to the [COMPONENTS.md documentation.](https://github.com/Luligu/matterbridge-shelly/blob/main/COMPONENTS.md)
@@ -110,6 +110,40 @@ Follow these guidelines for specific devices.
 ## How to configure RPC over UDP
 
 In the Shelly device web UI go to "Settings", then "RPC over UDP", enable it and set the destination address to `<matterbridge-ipv4>:8585` (where `<matterbridge-ipv4>` is the ipv4 address of Matterbridge, e.g. 192.168.1.100:8585). Set the listening port to `8585`. You can find the Matterbridge ipv4Address in the frontend or in the log. When RPC over UDP is configured correctly, Matterbridge receives device updates and events directly over UDP and the WebSocket client is not connected for that device.
+
+### Monitor prerequisites
+
+The `shelly-udp`, `shelly-lnm`, `shelly-coiot`, and `shelly-mdns` monitors load the `matterbridge` package at startup.
+
+- For a global installation, install `matterbridge` and `matterbridge-shelly` in the same global npm prefix.
+- For a source checkout or a linked plugin, install Matterbridge globally first. In the plugin checkout, run `npm run link` to make Matterbridge available to the monitors, then run `npm run build`.
+
+Run `node ./bin/shelly-udp.js` from the checkout or `shelly-udp` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-udp --help` (or `node ./bin/shelly-udp.js --help`) to see all options.
+
+On the Matterbridge host, stop Matterbridge before starting the monitor on port `8585`. The running Shelly plugin already listens on that port. To keep Matterbridge running, start the monitor on a free port, for example `shelly-udp --port 8586`, and temporarily set the Shelly device's RPC over UDP destination to `<monitor-ipv4>:8586`. Restore the original destination after monitoring.
+
+## Shelly Gen 1 CoIoT monitor
+
+The `shelly-coiot` command listens for CoIoT messages on UDP port `5683` and joins multicast group `224.0.1.187`. It shows the device identifier, CoAP code, decoded Shelly options (model, MAC, protocol revision, validity, and serial), and decoded payload. With `--request [seconds]` it also sends multicast `/cit/s` and `/cit/d` requests on start and then every `seconds` (10 by default, `0` sends them once), so the devices that are awake answer with their status and description. For unicast monitoring on the Matterbridge host, stop Matterbridge before starting the monitor so it receives the packets sent to port `5683`.
+
+Follow the [monitor prerequisites](#monitor-prerequisites), then run `node ./bin/shelly-coiot.js` from the checkout or `shelly-coiot` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-coiot --help` to see all options.
+
+## Shelly mDNS monitor
+
+The `shelly-mdns` command queries the network for Shelly devices with mDNS (`_http._tcp` and `_shelly._tcp`) on start and then every 60 seconds, joining multicast group `224.0.0.251:5353` on all interfaces or on `--interface`. It logs each discovered device with its generation, host, and port, and on shutdown the list of all discovered devices. Battery-powered devices answer only while awake. Use `--filter` to log only some devices, and `--verbose` to also log every mDNS query and response. It can run while Matterbridge is running.
+
+Follow the [monitor prerequisites](#monitor-prerequisites), then run `node ./bin/shelly-mdns.js` from the checkout or `shelly-mdns` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-mdns --help` to see all options.
+
+## Local Network Messaging
+
+The standalone `LnmServer` developer utility listens for Shelly LNM status and event messages on multicast group `239.255.82.83:8685` by default. Configure a Shelly LNM instance with the same address and enable TX for the desired components. LNM is a preview protocol; the utility accepts version 0 status/event (`payload_type = 1`) and RPC call (`payload_type = 2`) frames. It is not integrated into the plugin's device update flow. See the [Shelly LNM documentation](https://shelly-api-docs.shelly.cloud/gen2/DynamicComponents/LNM/).
+
+Follow the [monitor prerequisites](#monitor-prerequisites), then run `node ./bin/shelly-lnm.js` from the checkout or `shelly-lnm` if the plugin is installed globally or linked. Press Ctrl-C to stop the listener. Run `shelly-lnm --help` (or `node ./bin/shelly-lnm.js --help`) to see all options.
+
+Configure an LNM component programmatically with two `LnmServer` calls.
+
+1. Call `Create` with `addr` as the only configuration field. If you omit `addr`, `Create` uses the listener's multicast address and port. On success, read the new component ID from the result's `id` field.
+2. Pass that ID to `SetConfig` to apply `rpc_enable`, `tx`, or `rx`. For example, use `{ tx: { enable: true, components: ['switch:0'] } }` to transmit updates and events from `switch:0`.
 
 ## How to make the device IP address stable
 

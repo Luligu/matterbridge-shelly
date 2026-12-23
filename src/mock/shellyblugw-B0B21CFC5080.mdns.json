@@ -60,7 +60,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.83"
+      "data": "192.168.68.100"
     },
     {
       "name": "BLU Gateway Plus II._http._tcp.local",
@@ -81,7 +81,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=BluGw", "ver=1.7.5"]
+      "data": ["gen=2", "app=BluGw", "ver=1.7.6"]
     },
     {
       "name": "BLU-Gateway-Plus-II.local",
@@ -89,7 +89,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.83"
+      "data": "192.168.68.100"
     }
   ]
 }

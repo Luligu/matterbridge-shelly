@@ -11,12 +11,12 @@ const NAME = 'Platform';
 const MATTER_PORT = 6000;
 const MATTER_CREATE_ONLY = false;
 
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
+import { featuresFor, invokeSubscribeHandler, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, er, GREEN, hk, idn, LogLevel, nf, or, rs, wr, YELLOW, zb } from 'matterbridge/logger';
-import { PowerSourceTag } from 'matterbridge/matter';
+import { ElectricalMeasurementTag, PowerSourceTag } from 'matterbridge/matter';
 import { OnOffBehavior, RelativeHumidityMeasurementBehavior, TemperatureMeasurementBehavior } from 'matterbridge/matter/behaviors';
 import {
   Binding,
@@ -29,7 +29,9 @@ import {
   Groups,
   Identify,
   IlluminanceMeasurement,
+  LevelControl,
   ModeSelect,
+  OccupancySensing,
   OnOff,
   PowerSource,
   PowerTopology,
@@ -37,9 +39,10 @@ import {
   SmokeCoAlarm,
   Switch,
   TemperatureMeasurement,
+  Thermostat,
 } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
-import { getMoveToColorRequest, getMoveToHueRequest, getMoveToLevelRequest, getMoveToSaturationRequest } from 'matterbridge/test-utils/matter';
+import { getMoveRequest, getMoveToHueRequest, getMoveToLevelRequest, getMoveToSaturationRequest, getStepRequest, getStopRequest } from 'matterbridge/test-utils/matter';
 import {
   addMatterbridge,
   createServerNode,
@@ -55,8 +58,9 @@ import {
   stopServerNode,
 } from 'matterbridge/test-utils/vitest';
 import { waiter } from 'matterbridge/utils';
+import { onTestFinished } from 'vitest';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { type DiscoveredDevice, MdnsScanner } from '../src/mdnsScanner.js';
 import initializePlugin, { ShellyPlatform, type ShellyPlatformConfig } from '../src/module.js';
 import type { Shelly } from '../src/shelly.js';
@@ -64,6 +68,9 @@ import { ShellyDevice } from '../src/shellyDevice.js';
 import { shellyFetch } from '../src/shellyFetch.js';
 import { WsClient } from '../src/wsClient.js';
 import { WsServer } from '../src/wsServer.js';
+
+// Matterbridge adds the IndexBehavior ('index' cluster server) right after 'descriptor' on every endpoint with the BridgedNode device type.
+const expectedClusterNames = (names: string[]): string[] => ['descriptor', 'index', ...names.slice(1)];
 
 // Setup the test environment
 await setupTest(NAME, false);
@@ -115,9 +122,9 @@ describe('ShellyPlatform', () => {
 
   // const address = 'c4:cb:76:b3:cd:1f';
 
-  const coapServerStartSpy = vi.spyOn(CoapServer.prototype, 'start').mockImplementation(() => {});
-  const coapServerStopSpy = vi.spyOn(CoapServer.prototype, 'stop').mockImplementation(() => {});
-  const coapServerRegisterDeviceSpy = vi.spyOn(CoapServer.prototype, 'registerDevice').mockImplementation(async (host: string, id: string, registerOnly: boolean) => {});
+  const coapServerStartSpy = vi.spyOn(CoiotServer.prototype, 'start').mockImplementation(() => {});
+  const coapServerStopSpy = vi.spyOn(CoiotServer.prototype, 'stop').mockImplementation(() => {});
+  const coapServerRegisterDeviceSpy = vi.spyOn(CoiotServer.prototype, 'registerDevice').mockImplementation(async (host: string, id: string, registerOnly: boolean) => {});
   const wsServerStartSpy = vi.spyOn(WsServer.prototype, 'start').mockImplementation(() => {});
   const wsServerStopSpy = vi.spyOn(WsServer.prototype, 'stop').mockImplementation(() => {});
   const wsClientStartSpy = vi.spyOn(WsClient.prototype, 'start').mockImplementation(() => {});
@@ -159,13 +166,24 @@ describe('ShellyPlatform', () => {
     await waiter(`Shelly ${device.id} bridged`, () => shellyPlatform.bridgedDevices.has(device.id), true, 5000, 10);
   };
 
+  // Add a device from the mock folder with a unique name, so the endpoint ids don't collide between the tests
+  const addMockDevice = async (id: string, suffix: string): Promise<{ shellyDevice: ShellyDevice; device: MatterbridgeEndpoint }> => {
+    onTestFinished(cleanup);
+    const shellyDevice = await ShellyDevice.create(shelly, (shellyPlatform as any).log, path.join('src', 'mock', `${id}.json`));
+    if (!shellyDevice) throw new Error(`Failed to create ${id}`);
+    shellyDevice.name = `${shellyDevice.name} ${suffix}`;
+    await shelly.addDevice(shellyDevice);
+    await waitBridged(shellyDevice);
+    return { shellyDevice, device: shellyPlatform.bridgedDevices.get(id)! };
+  };
+
   beforeAll(async () => {
     // Create Matterbridge environment
     await createTestEnvironment();
     await createServerNode(MATTER_PORT);
     if (!MATTER_CREATE_ONLY) await startServerNode();
     matterbridge = getMatterbridge();
-  });
+  }, 30000);
 
   beforeEach(async () => {
     // Clear all mocks before each test
@@ -184,7 +202,7 @@ describe('ShellyPlatform', () => {
     await destroyTestEnvironment();
     // Restore all mocks
     vi.restoreAllMocks();
-  });
+  }, 30000);
 
   it('should return an instance of ShellyPlatform', async () => {
     const platform = initializePlugin(matterbridge, log, mockConfig);
@@ -208,8 +226,8 @@ describe('ShellyPlatform', () => {
     shellyPlatform.config.entityBlackList = []; // First run turn off entity black list
   });
 
-  it('should throw because of version', () => {
-    expect(() => new ShellyPlatform({ ...matterbridge, matterbridgeVersion: '1.5.4' }, log, mockConfig as any)).toThrow();
+  it('should reject Matterbridge versions below 3.11.8', () => {
+    expect(() => new ShellyPlatform({ ...matterbridge, matterbridgeVersion: '3.11.7' }, log, mockConfig)).toThrow('This plugin requires Matterbridge version >= "3.11.8".');
   });
 
   it('should call onStart with reason and start mDNS', async () => {
@@ -448,7 +466,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(device.getChildEndpoints()).toHaveLength(3);
     expect(device.getChildEndpointById('relay:0')).toBeDefined();
     expect(device.getChildEndpointById('relay:0')?.hasClusterServer(Descriptor)).toBeTruthy();
@@ -498,20 +516,22 @@ describe('ShellyPlatform', () => {
       return Promise.resolve(null);
     });
 
-    await switchEndpoint.executeCommandHandler('identify', { identifyTime: 0 }, 'identify', {} as any, switchEndpoint);
+    // The platform forwards the executed commands with subscribeCommand(), so the tests invoke the behavior commands
+    await switchEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}OnOffPlugInUnit${nf}`));
 
-    await switchEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, switchEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}On()${db} to shelly device ${idn}${shelly1.id}${rs}${db}`);
+    fetch.mockClear();
+    await switchEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shelly1.shelly, shelly1.log, shelly1.host, shelly1.port, 'relay/0', { turn: 'on' }));
 
-    await switchEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, switchEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}Off()${db} to shelly device ${idn}${shelly1.id}${rs}${db}`);
+    fetch.mockClear();
+    await switchEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shelly1.shelly, shelly1.log, shelly1.host, shelly1.port, 'relay/0', { turn: 'off' }));
 
-    await switchEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, switchEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Relay${db}:${hk}relay:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shelly1.id}${rs}${db}`,
-    );
+    // Toggle delegates to off() or on(): the relay was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await switchEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shelly1.shelly, shelly1.log, shelly1.host, shelly1.port, 'relay/0', { turn: 'on' }));
 
     fetch.mockRestore();
 
@@ -523,16 +543,16 @@ describe('ShellyPlatform', () => {
 
   it.each([
     { file: 'shelly1-34945472A643.json', build: '20230913-112003', version: 'v1.14.0-gcb84623' },
-    { file: 'shellyplus1pm-441793D69718.json', build: '20260311-095847', version: '1.7.5-g9979d16' },
+    { file: 'shellyplus1pm-441793D69718.json', build: '20261026-143025', version: '1.7.6-g01e9e18' },
     { file: 'shelly0110dimg3-34B7DA902E24.json', build: '20240807-142723', version: '1.4.2-beta1-g84969a6' },
-    { file: 'shelly1g4-A085E3BCA4C8.json', build: '20260311-095901', version: '1.7.5-g9979d16' },
-    { file: 'shelly1g4-A085E3BCA4C8.json', build: '', version: '1.7.5-g9979d16' },
+    { file: 'shelly1g4-A085E3BCA4C8.json', build: '20261109-150521', version: '2.2.0-g7968dca' },
+    { file: 'shelly1g4-A085E3BCA4C8.json', build: '', version: '2.2.0-g7968dca' },
   ])('should report firmware build and software version for $file (build: $build)', async ({ file, build, version }) => {
     const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', file));
     expect(device).toBeDefined();
     if (!device) return;
     try {
-      expect(device.firmwareBuild).toBe(file.startsWith('shelly1g4') ? '20260311-095901' : build);
+      expect(device.firmwareBuild).toBe(file.startsWith('shelly1g4') ? '20261109-150521' : build);
       expect(device.firmware).toBe(version);
       device.firmwareBuild = build;
       device.name = `${device.name} firmware build ${build || 'fallback'}`;
@@ -587,8 +607,23 @@ describe('ShellyPlatform', () => {
           : file === 'shelly1-34945472A643.json'
             ? ([['meter:0', undefined]] as const)
             : [];
+      const em0 = endpoint.getChildEndpointById('em:0');
+      // A triphase device tags em:0 (total) with Ac and em:1/em:2/em:3 (phase A/B/C) with AcPhase1/2/3 of the Electrical Measurement namespace, without Label
+      const phaseTags =
+        device.profile === 'triphase'
+          ? ([
+              [em0, ElectricalMeasurementTag.Ac],
+              [em0?.getChildEndpointById('em:1'), ElectricalMeasurementTag.AcPhase1],
+              [em0?.getChildEndpointById('em:2'), ElectricalMeasurementTag.AcPhase2],
+              [em0?.getChildEndpointById('em:3'), ElectricalMeasurementTag.AcPhase3],
+            ] as const)
+          : [];
+      for (const [meter, phaseTag] of phaseTags) {
+        // The standard Electrical Measurement tags describe themselves, so they carry no Label (Matter 1.6.1 Core § 7.19.2.46)
+        expect(meter?.getAttribute('descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: phaseTag.namespaceId, tag: phaseTag.tag }]);
+      }
       for (const [id, labels] of meterLabels) {
-        const meter = endpoint.getChildEndpointById(id);
+        const meter = device.profile === 'triphase' && id !== 'em:0' ? em0?.getChildEndpointById(id) : endpoint.getChildEndpointById(id);
         expect(meter).toBeDefined();
         expect(meter?.hasClusterServer(PowerSource)).toBe(false);
         expect(meter?.getAttribute('descriptor', 'tagList') ?? []).not.toContainEqual(expect.objectContaining({ namespaceId: PowerSourceTag.Grid.namespaceId }));
@@ -600,6 +635,8 @@ describe('ShellyPlatform', () => {
         device.getComponent('humidity:0')?.setValue('rh', 60);
         await flushAsync();
       }
+      const illuminance = endpoint.getChildEndpointById('illuminance:0');
+      expect(illuminance?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(file === 'shellywalldisplay-00082261E102.json' ? 33011 : undefined); // 2000 lux
       if (!excluded && file === 'shellywalldisplay-00082261E102.json') {
         device.getComponent('illuminance:0')?.setValue('lux', 100);
         await flushAsync();
@@ -610,11 +647,42 @@ describe('ShellyPlatform', () => {
       expect(endpoint.getChildEndpointById('humidity:0')?.getAttribute(RelativeHumidityMeasurement.id, 'measuredValue')).toBe(
         file === 'shellyplusht-FCB467261FD4.json' ? 6000 : file === 'shellywalldisplay-00082261E102.json' ? null : undefined,
       );
-      expect(endpoint.getChildEndpointById('illuminance:0')?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(
-        file === 'shellywalldisplay-00082261E102.json' ? 20000 : undefined,
-      );
+      expect(illuminance?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(file === 'shellywalldisplay-00082261E102.json' ? 20001 : undefined);
     } finally {
       shellyPlatform.config.entityBlackList = previousBlacklist;
+      cleanup();
+      device.destroy();
+    }
+  });
+
+  it.each([
+    { case: 'missing', external: undefined },
+    { case: 'present false', external: { present: false } },
+    { case: 'invalid', external: 'unknown' },
+    { case: 'present true', external: { present: true } },
+  ])('should tag Grid and add a wired PowerSource when devicepower:0 has no battery and external is $case', async ({ case: externalCase, external }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellywalldisplay-00082261E102.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} grid fallback ${externalCase}`;
+    const devicepower = device.getComponent('devicepower:0');
+    expect(devicepower).toBeDefined();
+    if (!devicepower) return;
+    expect(devicepower.hasProperty('battery')).toBe(false);
+    if (external === undefined) (devicepower as any)._properties.delete('external');
+    else devicepower.setValue('external', external);
+    expect(devicepower.hasProperty('external')).toBe(external !== undefined);
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint).toBeDefined();
+      if (!endpoint) return;
+      // With no battery the grid is the only power source, whatever the transient external.present value
+      expect(endpoint.getAttribute('descriptor', 'tagList')).toEqual([expect.objectContaining({ namespaceId: PowerSourceTag.Grid.namespaceId, tag: PowerSourceTag.Grid.tag })]);
+      expect(endpoint.hasClusterServer(PowerSource)).toBe(true);
+      expect(featuresFor(endpoint, 'powerSource')).toEqual(expect.objectContaining({ wired: true, battery: false }));
+    } finally {
       cleanup();
       device.destroy();
     }
@@ -664,7 +732,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(device.getChildEndpoints()).toHaveLength(2);
     expect(device.getChildEndpointById('temperature')).toBeDefined();
     expect(device.getChildEndpointById('temperature')?.hasClusterServer(Descriptor)).toBeTruthy();
@@ -710,6 +778,48 @@ describe('ShellyPlatform', () => {
     shellyHt.destroy();
   });
 
+  test('should report a Critical battery when a device is added with the battery at 0%', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellyht-703523.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} battery empty`;
+    device.getComponent('battery')?.setValue('level', 0);
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batPercentRemaining')).toBe(0);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batChargeLevel')).toBe(PowerSource.BatChargeLevel.Critical);
+    } finally {
+      cleanup();
+      device.destroy();
+    }
+  });
+
+  test.each([
+    { percent: 0, status: PowerSource.BatChargeLevel.Critical },
+    { percent: 9, status: PowerSource.BatChargeLevel.Critical },
+    { percent: 10, status: PowerSource.BatChargeLevel.Warning },
+    { percent: 19, status: PowerSource.BatChargeLevel.Warning },
+    { percent: 20, status: PowerSource.BatChargeLevel.Ok },
+  ])('should report charge level $status when a device is added with devicepower:0 at $percent%', async ({ percent, status }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellyplusht-FCB467261FD4.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} battery ${percent}`;
+    device.getComponent('devicepower:0')?.setValue('battery', { V: 5.5, percent });
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batPercentRemaining')).toBe(percent * 2);
+      expect(endpoint?.getAttribute(PowerSource.id, 'batChargeLevel')).toBe(status);
+    } finally {
+      cleanup();
+      device.destroy();
+    }
+  });
+
   it('should keep the smoke alarm PowerSource updated with the PowerSource entity blacklisted', async () => {
     expect(shellyPlatform).toBeDefined();
     shellyPlatform.config.enableMdnsDiscover = false;
@@ -745,6 +855,144 @@ describe('ShellyPlatform', () => {
     shellySmoke.destroy();
   });
 
+  it('should report the smoke alarm when the status of a Gen 1 device changes', async () => {
+    const { shellyDevice, device } = await addMockDevice('shellysmoke-XXXXXXXXXXXX', 'status');
+    const smoke = device.getChildEndpointById('smoke');
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+
+    shellyDevice.onUpdate({ smoke: true });
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Critical);
+
+    shellyDevice.onUpdate({ smoke: false });
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+  });
+
+  it('should report the smoke alarm when it is the first CoIoT message of a Gen 1 device', async () => {
+    const { shellyDevice, device } = await addMockDevice('shellysmoke-XXXXXXXXXXXX', 'coiot');
+    const smoke = device.getChildEndpointById('smoke');
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+
+    const citd = JSON.parse(readFileSync(path.join('src', 'mock', 'shellysmoke-XXXXXXXXXXXX.coap.citd.json'), 'utf8'));
+    const descriptions = shelly.coapServer.parseDescription(citd);
+    const emitSmoke = (value: number): void => {
+      shelly.coapServer.emit('coapupdate', shellyDevice.host, shelly.coapServer.parseStatus(descriptions, { G: [[0, 6105, value]] }));
+    };
+
+    emitSmoke(1);
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Critical);
+
+    emitSmoke(0);
+    await flushAsync();
+    expect(smoke?.getAttribute(SmokeCoAlarm.id, 'smokeState')).toBe(SmokeCoAlarm.AlarmState.Normal);
+  });
+
+  test.each([
+    {
+      sensor: 'contact',
+      id: 'shellydw2-483FDA825476',
+      component: 'sensor',
+      property: 'contact_open',
+      from: true,
+      to: false,
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: false,
+      after: true,
+    },
+    {
+      sensor: 'motion',
+      id: 'shellymotion2-8CF68108A6F5',
+      component: 'sensor',
+      property: 'motion',
+      from: false,
+      to: true,
+      cluster: OccupancySensing,
+      attribute: 'occupancy',
+      before: { occupied: false },
+      after: { occupied: true },
+    },
+    {
+      sensor: 'flood Gen 1',
+      id: 'shellyflood-EC64C9C1DA9A',
+      component: 'flood',
+      property: 'flood',
+      from: false,
+      to: true,
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: false,
+      after: true,
+    },
+    {
+      sensor: 'flood Gen 4',
+      id: 'shellyfloodg4-D885ACE9173C',
+      component: 'flood:0',
+      property: 'alarm',
+      from: false,
+      to: true,
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: false,
+      after: true,
+    },
+    {
+      sensor: 'gas',
+      id: 'shellygas-7C87CEBCECE4',
+      component: 'gas',
+      property: 'alarm_state',
+      from: 'none',
+      to: 'mild',
+      cluster: BooleanState,
+      attribute: 'stateValue',
+      before: true,
+      after: false,
+    },
+    {
+      sensor: 'lux Gen 1',
+      id: 'shellydw2-483FDA825476',
+      component: 'lux',
+      property: 'value',
+      from: 33,
+      to: 100,
+      cluster: IlluminanceMeasurement,
+      attribute: 'measuredValue',
+      before: 15186,
+      after: 20001,
+    },
+  ])('should update Matter when the $sensor sensor changes', async ({ sensor, id, component, property, from, to, cluster, attribute, before, after }) => {
+    const { shellyDevice, device } = await addMockDevice(id, sensor);
+    const endpoint = device.getChildEndpointById(component);
+    expect(endpoint?.getAttribute(cluster.id, attribute)).toEqual(before);
+
+    shellyDevice.getComponent(component)?.setValue(property, to);
+    await flushAsync();
+    expect(endpoint?.getAttribute(cluster.id, attribute)).toEqual(after);
+
+    shellyDevice.getComponent(component)?.setValue(property, from);
+    await flushAsync();
+    expect(endpoint?.getAttribute(cluster.id, attribute)).toEqual(before);
+  });
+
+  it('should trigger a single press only when the vibration starts', async () => {
+    const { shellyDevice, device } = await addMockDevice('shellymotion2-8CF68108A6F5', 'vibration');
+    const endpoint = device.getChildEndpointById('vibration')!;
+    expect(endpoint.hasClusterServer(Switch)).toBe(true);
+    const triggerSwitchEventSpy = vi.spyOn(endpoint, 'triggerSwitchEvent');
+    onTestFinished(() => triggerSwitchEventSpy.mockRestore());
+
+    shellyDevice.getComponent('vibration')?.setValue('vibration', true);
+    await flushAsync();
+    expect(triggerSwitchEventSpy).toHaveBeenCalledTimes(1);
+    expect(triggerSwitchEventSpy).toHaveBeenCalledWith('Single', shellyDevice.log);
+
+    shellyDevice.getComponent('vibration')?.setValue('vibration', false);
+    await flushAsync();
+    expect(triggerSwitchEventSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('should add shellyprorgbwwpm mode rgbctt', async () => {
     expect(shellyPlatform).toBeDefined();
     shellyPlatform.config.enableMdnsDiscover = false;
@@ -771,7 +1019,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(featuresFor(device, 'powerSource').wired).toBe(true);
 
     expect(device.getChildEndpoints()).toHaveLength(7);
@@ -819,6 +1067,10 @@ describe('ShellyPlatform', () => {
     const cctEndpoint = device.getChildEndpointById('cct:0')!;
     expect(cctEndpoint).toBeDefined();
     if (!cctEndpoint) return;
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTempPhysicalMinMireds')).toBe(200);
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds')).toBe(370);
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(370);
+    expect(cctEndpoint.getAttribute(ColorControl, 'coupleColorTempToLevelMinMireds')).toBe(200);
     await cctEndpoint.setAttribute('onOff', 'onOff', false);
     await cctEndpoint.setAttribute('levelControl', 'currentLevel', 100);
     await cctEndpoint.setAttribute('colorControl', 'colorTemperatureMireds', 300);
@@ -827,32 +1079,35 @@ describe('ShellyPlatform', () => {
     expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(300);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { state: true, brightness: 50, ct: 3000 } });
     // oxfmt-ignore
-    await waiter('Cct on', () => cctEndpoint.getAttribute('onOff', 'onOff') === true && cctEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 454, true, 5000, 10);
+    await waiter('Cct on', () => cctEndpoint.getAttribute('onOff', 'onOff') === true && cctEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 333, true, 5000, 10);
     expect(cctEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
     expect(cctEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(127);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(454);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(333);
     expect(cctEndpoint.getAttribute('colorControl', 'colorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
     expect(cctEndpoint.getAttribute('colorControl', 'enhancedColorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 2700 } });
-    await waiter('Cct ct 2700', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 500, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(500);
+    await waiter('Cct ct 2700', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 370, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(370);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 6500 } });
-    await waiter('Cct ct 6500', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 6500', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 6600 } });
-    await waiter('Cct ct 6600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 6600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 1600 } });
-    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 1600 } });
-    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 1600 } });
-    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 147, true, 5000, 10);
-    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(147);
+    await waiter('Cct ct 1600', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 200, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(200);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 4329 } });
-    await waiter('Cct ct 4329', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 250, true, 5000, 10);
+    await waiter('Cct ct 4329', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 231, true, 5000, 10);
+    expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(231);
+    shelly.wsServer.emit('wssupdate', shellyPro.id, { 'cct:0': { ct: 4000 } });
+    await waiter('Cct ct 4000', () => cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds') === 250, true, 5000, 10);
     expect(cctEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
 
     // Test updates on rgb
@@ -869,11 +1124,11 @@ describe('ShellyPlatform', () => {
     expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(100);
     shelly.wsServer.emit('wssupdate', shellyPro.id, { 'rgb:0': { state: true, brightness: 50, rgb: [100, 200, 255] } });
     // oxfmt-ignore
-    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 142 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 254, true, 5000, 10);
+    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 142 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 154, true, 5000, 10);
     expect(rgbEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
     expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(127);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(142);
-    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(254);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(154);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
     expect(rgbEndpoint.getAttribute('colorControl', 'enhancedColorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
 
@@ -881,79 +1136,75 @@ describe('ShellyPlatform', () => {
       return Promise.resolve(null);
     });
 
-    // Test commands for light from Matter to Shelly
+    // Test commands for light from Matter to Shelly: the platform forwards the executed On and Off commands with subscribeCommand(),
+    // so the tests invoke the behavior commands and a Toggle is forwarded as the On() or Off() it delegates to
     loggerLogSpy.mockClear();
 
-    await rgbEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true });
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true }));
 
-    await rgbEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Off()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: false });
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: false }));
 
-    await rgbEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Toggle', { id: 0 });
+    // Toggle delegates to off() or on(): the light was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, on: true }));
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToLevel',
-      { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'levelControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevel', { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Level(${YELLOW}20${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, brightness: 20 });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToHueAndSaturation',
-      { hue: 50, saturation: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    // moveToHue runs first with no pending color timeout, then moveToSaturation clears the previous one (the shellyplusrgbwpm test runs them in the opposite order)
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHue', getMoveToHueRequest(50, 0, false));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [227, 255, 100] }));
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToSaturation', getMoveToSaturationRequest(50, 0, false));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] }));
+
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', {
+      hue: 50,
+      saturation: 50,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}144${hk}, ${YELLOW}153${hk}, ${YELLOW}103${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}246${hk}, ${YELLOW}255${hk}, ${YELLOW}205${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [144, 153, 103] });
+    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 250, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 250,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}206${hk}, ${YELLOW}166${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [255, 206, 166] });
 
-    await cctEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, cctEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true });
+    fetch.mockClear();
+    await cctEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true }));
 
-    await cctEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, cctEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}Off()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: false });
+    fetch.mockClear();
+    await cctEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: false }));
 
-    await cctEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, cctEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`);
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Toggle', { id: 0 });
+    // Toggle delegates to off() or on(): the light was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await cctEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, on: true }));
 
-    await cctEndpoint.executeCommandHandler(
-      'moveToLevel',
-      { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'levelControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevel', { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}Level(${YELLOW}20${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
@@ -961,50 +1212,123 @@ describe('ShellyPlatform', () => {
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, brightness: 20 });
 
     loggerLogSpy.mockClear();
-    await cctEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 250, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 250,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}250${hk}->${YELLOW}4329${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}250${hk}->${YELLOW}4000${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 4329 });
+    expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 4000 });
 
     loggerLogSpy.mockClear();
-    await cctEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 500, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 500,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}500${hk}->${YELLOW}2700${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}370${hk}->${YELLOW}2700${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 2700 });
 
     loggerLogSpy.mockClear();
-    await cctEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 147, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      cctEndpoint,
-    );
+    await cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 147,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}147${hk}->${YELLOW}5000${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
+      `${db}Sent command ${hk}Cct${db}:${hk}cct:0${db}:${hk}ColorTemp(for model ${shellyPro.model} range 2700-5000 ${YELLOW}200${hk}->${YELLOW}5000${hk})${db} to shelly device ${idn}${shellyPro.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set', { id: 0, ct: 5000 });
 
+    // moveColorTemperature, stepColorTemperature and stopMoveStep send the final ColorTemperatureMireds: Matterbridge does not manage the transitions
+    const ctArgs = [shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Cct.Set'] as const;
+    const ctOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    const ctCases = [
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', {
+            moveMode: ColorControl.MoveMode.Up,
+            rate: 10,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        370,
+        2700,
+      ],
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'stepColorTemperature', {
+            stepMode: ColorControl.StepMode.Down,
+            stepSize: 120,
+            transitionTime: 0,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        250,
+        4000,
+      ],
+      [async (): Promise<void> => cctEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', ctOptions), 250, 4000],
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', {
+            moveMode: ColorControl.MoveMode.Down,
+            rate: 10,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        200,
+        5000,
+      ],
+      [
+        async (): Promise<void> =>
+          cctEndpoint.invokeBehaviorCommand(ColorControl, 'stepColorTemperature', {
+            stepMode: ColorControl.StepMode.Up,
+            stepSize: 170,
+            transitionTime: 0,
+            colorTemperatureMinimumMireds: 0,
+            colorTemperatureMaximumMireds: 0,
+            ...ctOptions,
+          }),
+        370,
+        2700,
+      ],
+    ] as const;
+    for (const [invoke, mireds, ct] of ctCases) {
+      fetch.mockClear();
+      await invoke();
+      expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(mireds);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(...ctArgs, { id: 0, ct });
+    }
+
+    // stopMoveStep in hue and saturation mode sends the current CurrentHue and CurrentSaturation again
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', { hue: 50, saturation: 50, transitionTime: 0, ...ctOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', ctOptions);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPro.shelly, shellyPro.log, shellyPro.host, shellyPro.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] });
+
     fetch.mockRestore();
 
+    // White has no hue: onConfigure() sets the saturation to 0 and keeps the stored hue
+    shellyPro.getComponent('rgb:0')?.setValue('rgb', [255, 255, 255]);
+    await rgbEndpoint.setAttribute(ColorControl, 'currentHue', 100);
     await shellyPlatform.onConfigure();
+    expect(cctEndpoint.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(100);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentSaturation')).toBe(0);
 
     cleanup();
     shellyPro.destroy();
@@ -1039,7 +1363,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(featuresFor(device, 'powerSource')).toEqual({
       battery: false,
       rechargeable: false,
@@ -1085,24 +1409,14 @@ describe('ShellyPlatform', () => {
       polyphasePower: false,
       powerQuality: false,
     });
-    expect(featuresFor(child!, 'electricalEnergyMeasurement')).toEqual(
-      // Matterbridge 3.7.10 is the last with Matter 1.4.2, which doesn't have apparent energy and reactive energy attributes
-      matterbridge.matterbridgeVersion === '3.7.10'
-        ? {
-            cumulativeEnergy: true,
-            exportedEnergy: true,
-            importedEnergy: true,
-            periodicEnergy: false,
-          }
-        : {
-            apparentEnergy: false,
-            cumulativeEnergy: true,
-            exportedEnergy: true,
-            importedEnergy: true,
-            periodicEnergy: false,
-            reactiveEnergy: false,
-          },
-    );
+    expect(featuresFor(child!, 'electricalEnergyMeasurement')).toEqual({
+      apparentEnergy: false,
+      cumulativeEnergy: true,
+      exportedEnergy: true,
+      importedEnergy: true,
+      periodicEnergy: false,
+      reactiveEnergy: false,
+    });
     expect(child?.getAttribute('Descriptor', 'tagList')).toEqual([{ mfgCode: null, namespaceId: 7, tag: 0, label: 'rgb:0' }]);
     expect(child?.getAttribute('Descriptor', 'deviceTypeList')).toEqual([
       { deviceType: 269, revision: 5 },
@@ -1127,16 +1441,24 @@ describe('ShellyPlatform', () => {
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(100);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(100);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
-    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, state: true, brightness: 50, rgb: [255, 111, 128] } });
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, state: true, brightness: 60, rgb: [255, 111, 128] } });
     // oxfmt-ignore
-    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 127 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 249 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 254, true, 5000, 10);
+    await waiter('Rgb on', () => rgbEndpoint.getAttribute('onOff', 'onOff') === true && rgbEndpoint.getAttribute('levelControl', 'currentLevel') === 152 && rgbEndpoint.getAttribute('colorControl', 'currentHue') === 249 && rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 143, true, 5000, 10);
     expect(rgbEndpoint.getAttribute('onOff', 'onOff')).toBe(true);
-    expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(127);
+    expect(rgbEndpoint.getAttribute('levelControl', 'currentLevel')).toBe(152);
     expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
-    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(254);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentSaturation')).toBe(143);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorTemperatureMireds')).toBe(250);
     expect(rgbEndpoint.getAttribute('colorControl', 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
     expect(rgbEndpoint.getAttribute('colorControl', 'enhancedColorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+
+    // White has no hue: the saturation goes to 0 and the hue stays 249, then the previous color sets them again
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, rgb: [255, 255, 255] } });
+    await waiter('Rgb white', () => rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 0, true, 5000, 10);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, rgb: [255, 111, 128] } });
+    await waiter('Rgb color', () => rgbEndpoint.getAttribute('colorControl', 'currentSaturation') === 143, true, 5000, 10);
+    expect(rgbEndpoint.getAttribute('colorControl', 'currentHue')).toBe(249);
 
     shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, {
       'rgb:0': { id: 0, aenergy: { total: 55.774, by_minute: [Array], minute_ts: 1745084640 }, apower: 12.85, current: 0.15, voltage: 12.8 },
@@ -1152,102 +1474,305 @@ describe('ShellyPlatform', () => {
       return Promise.resolve(null);
     });
 
-    // Test commands for light from Matter to Shelly
+    // Test commands for light from Matter to Shelly: the platform forwards the executed On and Off commands with subscribeCommand(),
+    // so the tests invoke the behavior commands and a Toggle is forwarded as the On() or Off() it delegates to
     loggerLogSpy.mockClear();
-    await rgbEndpoint.executeCommandHandler('on', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'on');
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true }),
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true });
 
-    await rgbEndpoint.executeCommandHandler('off', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Off()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'off');
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: false }),
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: false });
 
-    await rgbEndpoint.executeCommandHandler('toggle', {}, 'onOff', {} as any, rgbEndpoint);
-    expect(loggerLogSpy).toHaveBeenCalledWith(
-      LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Toggle()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    // Toggle delegates to off() or on(): the light was Off, so the Toggle is forwarded as On()
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(OnOff, 'toggle');
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, on: true }),
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Toggle', { id: 0 });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToLevel',
-      { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'levelControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevel', { level: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Level(${YELLOW}20${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, brightness: 20 });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToHueAndSaturation',
-      { hue: 50, saturation: 50, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', {
+      hue: 50,
+      saturation: 50,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}144${hk}, ${YELLOW}153${hk}, ${YELLOW}103${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}246${hk}, ${YELLOW}255${hk}, ${YELLOW}205${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [144, 153, 103] });
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [246, 255, 205] });
 
-    await rgbEndpoint.executeCommandHandler(
-      'moveToColorTemperature',
-      { colorTemperatureMireds: 250, transitionTime: 0, optionsMask: {} as any, optionsOverride: {} as any },
-      'colorControl',
-      {} as any,
-      rgbEndpoint,
-    );
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', {
+      colorTemperatureMireds: 250,
+      transitionTime: 0,
+      optionsMask: {} as any,
+      optionsOverride: {} as any,
+    });
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}206${hk}, ${YELLOW}166${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
     expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [255, 206, 166] });
 
-    await rgbEndpoint.executeCommandHandler('identify', { identifyTime: 0 }, 'identify', {} as any, rgbEndpoint);
+    await rgbEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Identify command received for endpoint'));
 
-    await rgbEndpoint.executeCommandHandler('moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false), 'levelControl', {} as any, rgbEndpoint);
+    // moveToLevelWithOnOff sends Level() and On() above MinLevel, and Level() and Off() at MinLevel
+    const args = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}Level(${YELLOW}50${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, brightness: 50 });
-
-    await rgbEndpoint.executeCommandHandler('moveToHue', getMoveToHueRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
-    // oxfmt-ignore
-    await waiter('moveToHue sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})`)), true, 5000, 10);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}209${hk}, ${YELLOW}255${hk}, ${YELLOW}0${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}On()${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [209, 255, 0] });
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness: 50 });
+    expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on: true });
 
-    await rgbEndpoint.executeCommandHandler('moveToSaturation', getMoveToSaturationRequest(50, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(1, 0, false));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness: 1 });
+    expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on: false });
+
+    // The Level below MinLevel is clipped to MinLevel: the final CurrentLevel is sent
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(0, 0, false));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness: 1 });
+    expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on: false });
+    expect(rgbEndpoint.getAttribute(LevelControl, 'currentLevel')).toBe(1);
+
+    // moveWithOnOff and stepWithOnOff send the final CurrentLevel with On() above MinLevel and Off() at MinLevel
+    const moveStepCases = [
+      [LevelControl.MoveMode.Up, undefined, 100, true],
+      [LevelControl.MoveMode.Down, undefined, 1, false],
+      [undefined, LevelControl.StepMode.Up, 50, true],
+      [undefined, LevelControl.StepMode.Down, 1, false],
+    ] as const;
+    for (const [moveMode, stepMode, brightness, on] of moveStepCases) {
+      fetch.mockClear();
+      if (moveMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveWithOnOff', getMoveRequest(moveMode, 10, false));
+      if (stepMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'stepWithOnOff', getStepRequest(stepMode, 127, 0, false));
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenNthCalledWith(1, ...args, { id: 0, brightness });
+      expect(fetch).toHaveBeenNthCalledWith(2, ...args, { id: 0, on });
+    }
+
+    // move and step are not executed while off (ExecuteIfOff = 0): nothing is sent
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(LevelControl.MoveMode.Up, 10, false));
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(LevelControl.StepMode.Up, 127, 0, false));
+    expect(fetch).not.toHaveBeenCalled();
+
+    // Restore the on state for the color commands that follow
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
+
+    // move and step send only the final CurrentLevel while on: the OnOff state is unchanged, also at MinLevel
+    const plainMoveStepCases = [
+      [LevelControl.MoveMode.Up, undefined, 100],
+      [LevelControl.MoveMode.Down, undefined, 1],
+      [undefined, LevelControl.StepMode.Up, 50],
+      [undefined, LevelControl.StepMode.Down, 1],
+    ] as const;
+    for (const [moveMode, stepMode, brightness] of plainMoveStepCases) {
+      fetch.mockClear();
+      if (moveMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'move', getMoveRequest(moveMode, 10, false));
+      if (stepMode !== undefined) await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'step', getStepRequest(stepMode, 127, 0, false));
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledWith(...args, { id: 0, brightness });
+      expect(rgbEndpoint.getAttribute(OnOff, 'onOff')).toBe(true);
+    }
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
+
+    // stop and stopWithOnOff send only the current level again and leave the OnOff state unchanged: stop is skipped while off, stopWithOnOff is not
+    const stopCases = [
+      [true, 'stop', [{ id: 0, brightness: 50 }]],
+      [true, 'stopWithOnOff', [{ id: 0, brightness: 50 }]],
+      [false, 'stop', []],
+      [false, 'stopWithOnOff', [{ id: 0, brightness: 1 }]],
+    ] as const;
+    for (const [on, command, calls] of stopCases) {
+      await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(on ? 127 : 1, 0, false));
+      fetch.mockClear();
+      await rgbEndpoint.invokeBehaviorCommand(LevelControl, command, getStopRequest(false));
+      expect(fetch).toHaveBeenCalledTimes(calls.length);
+      calls.forEach((call, index) => expect(fetch).toHaveBeenNthCalledWith(index + 1, ...args, call));
+      expect(rgbEndpoint.getAttribute(OnOff, 'onOff')).toBe(on);
+    }
+    await rgbEndpoint.invokeBehaviorCommand(LevelControl, 'moveToLevelWithOnOff', getMoveToLevelRequest(127, 0, false));
+
+    // From hue 30: moveToSaturation runs first with no pending color timeout, then moveToHue clears the previous one
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToSaturation', getMoveToSaturationRequest(100, 0, false));
     // oxfmt-ignore
-    await waiter('moveToSaturation sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}153${hk}, ${YELLOW}103${hk}, ${YELLOW}109${hk})`)), true, 5000, 10);
+    await waiter('moveToSaturation sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}255${hk}, ${YELLOW}226${hk}, ${YELLOW}155${hk})`)), true, 5000, 10);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
-      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}153${hk}, ${YELLOW}103${hk}, ${YELLOW}109${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}226${hk}, ${YELLOW}155${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [153, 103, 109] });
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [255, 226, 155] });
 
-    await rgbEndpoint.executeCommandHandler('moveToColor', getMoveToColorRequest(16384, 16384, 0, false), 'colorControl', {} as any, rgbEndpoint);
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHue', getMoveToHueRequest(40, 0, false));
+    // oxfmt-ignore
+    await waiter('moveToHue sent', () => loggerLogSpy.mock.calls.some((call) => call[1].includes(`ColorRGB(${YELLOW}255${hk}, ${YELLOW}249${hk}, ${YELLOW}155${hk})`)), true, 5000, 10);
+    expect(loggerLogSpy).toHaveBeenCalledWith(
+      LogLevel.INFO,
+      `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}255${hk}, ${YELLOW}249${hk}, ${YELLOW}155${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
+    );
+    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [255, 249, 155] });
+
+    // stepHue, stepSaturation, moveSaturation and stopMoveStep in hue and saturation mode send the final CurrentHue and CurrentSaturation:
+    // Matterbridge applies the steps at once and moves CurrentSaturation to 254 (Up) or 0 (Down). MoveHue has no end point: it sends nothing and logs a warning.
+    const hsArgs = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
+    const hsOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    const hsCases = [
+      [
+        async (): Promise<void> =>
+          rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stepHue', { stepMode: ColorControl.StepMode.Up, stepSize: 10, transitionTime: 0, ...hsOptions }),
+        50,
+        100,
+        [237, 255, 155],
+      ],
+      [
+        async (): Promise<void> =>
+          rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stepSaturation', { stepMode: ColorControl.StepMode.Down, stepSize: 10, transitionTime: 0, ...hsOptions }),
+        50,
+        90,
+        [239, 255, 165],
+      ],
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', { moveMode: ColorControl.MoveMode.Up, rate: 5, ...hsOptions }),
+        50,
+        254,
+        [209, 255, 0],
+      ],
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', { moveMode: ColorControl.MoveMode.Down, rate: 5, ...hsOptions }),
+        50,
+        0,
+        [255, 255, 255],
+      ],
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', { moveMode: ColorControl.MoveMode.Stop, rate: 0, ...hsOptions }),
+        50,
+        0,
+        [255, 255, 255],
+      ],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', hsOptions), 50, 0, [255, 255, 255]],
+    ] as const;
+    for (const [invoke, hue, saturation, rgb] of hsCases) {
+      fetch.mockClear();
+      await invoke();
+      expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(hue);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentSaturation')).toBe(saturation);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(...hsArgs, { id: 0, rgb });
+    }
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveHue', { moveMode: ColorControl.MoveMode.Up, rate: 5, ...hsOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(50);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('Command moveHue is not supported'));
+    loggerLogSpy.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveHue', { moveMode: ColorControl.MoveMode.Stop, rate: 0, ...hsOptions });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(loggerLogSpy).not.toHaveBeenCalledWith(LogLevel.WARN, expect.stringContaining('Command moveHue is not supported'));
+
+    // moveToColor, stepColor, moveColor and stopMoveStep in xy mode send the final CurrentX and CurrentY: Matterbridge does not manage the transitions
+    const xyArgs = [shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set'] as const;
+    const xyOptions = { optionsMask: {} as any, optionsOverride: {} as any };
+    const moveColorTemperatureStop = { moveMode: ColorControl.MoveMode.Stop, rate: 0, colorTemperatureMinimumMireds: 0, colorTemperatureMaximumMireds: 0, ...xyOptions };
+    const moveSaturationStop = { moveMode: ColorControl.MoveMode.Stop, rate: 0, ...xyOptions };
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColor', { colorX: 16384, colorY: 16384, transitionTime: 0, ...xyOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentXAndCurrentY);
     expect(loggerLogSpy).toHaveBeenCalledWith(
       LogLevel.INFO,
       `${db}Sent command ${hk}Rgb${db}:${hk}rgb:0${db}:${hk}ColorRGB(${YELLOW}171${hk}, ${YELLOW}191${hk}, ${YELLOW}255${hk})${db} to shelly device ${idn}${shellyPlusRgbwPm.id}${rs}${db}`,
     );
-    expect(fetch).toHaveBeenCalledWith(shellyPlusRgbwPm.shelly, shellyPlusRgbwPm.log, shellyPlusRgbwPm.host, shellyPlusRgbwPm.port, 'Rgb.Set', { id: 0, rgb: [171, 191, 255] });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [171, 191, 255] });
+    // Matterbridge moves each axis of moveColor to its own limit: from 20480/20480 with rates 100/-50 the end point is 65279/0 (CurrentY 0 is converted as 1)
+    const xyCases = [
+      [
+        async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stepColor', { stepX: 4096, stepY: 4096, transitionTime: 0, ...xyOptions }),
+        20480,
+        20480,
+        [240, 239, 255],
+      ],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 100, rateY: -50, ...xyOptions }), 65279, 0, [255, 0, 51]],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'stopMoveStep', xyOptions), 65279, 0, [255, 0, 51]],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 0, rateY: 0, ...xyOptions }), 65279, 0, [255, 0, 51]],
+      // MoveMode Stop of the other color modes leaves ColorMode unchanged and sends the xy color, not the stale color temperature or hue and saturation
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', moveColorTemperatureStop), 65279, 0, [255, 0, 51]],
+      [async (): Promise<void> => rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', moveSaturationStop), 65279, 0, [255, 0, 51]],
+    ] as const;
+    for (const [invoke, x, y, rgb] of xyCases) {
+      fetch.mockClear();
+      await invoke();
+      expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentXAndCurrentY);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentX')).toBe(x);
+      expect(rgbEndpoint.getAttribute(ColorControl, 'currentY')).toBe(y);
+      expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb });
+    }
+    expect(rgbEndpoint.getAttribute(ColorControl, 'enhancedColorMode')).toBe(ColorControl.EnhancedColorMode.CurrentXAndCurrentY);
+
+    // The Shelly color update sets ColorMode and EnhancedColorMode to hue and saturation and leaves CurrentX and CurrentY stale
+    shelly.wsServer.emit('wssupdate', shellyPlusRgbwPm.id, { 'rgb:0': { id: 0, rgb: [0, 255, 0] } });
+    // EnhancedColorMode is written last
+    await vi.waitFor(() => expect(rgbEndpoint.getAttribute(ColorControl, 'enhancedColorMode')).toBe(ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation));
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentHue')).toBe(85);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentSaturation')).toBe(254);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentX')).toBe(65279);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'currentY')).toBe(0);
+    // moveColor with both rates at zero leaves ColorMode unchanged and sends the hue and saturation color, not the stale CurrentX and CurrentY
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColor', { rateX: 0, rateY: 0, ...xyOptions });
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [0, 255, 2] });
+
+    // moveColorTemperature with MoveMode Stop in hue and saturation mode sends the hue and saturation color, not the stale color temperature
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveColorTemperature', moveColorTemperatureStop);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...xyArgs, { id: 0, rgb: [0, 255, 2] });
+
+    // moveSaturation with MoveMode Stop in color temperature mode sends the color temperature, not the stale hue and saturation
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToColorTemperature', { colorTemperatureMireds: 250, transitionTime: 0, ...xyOptions });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const colorTemperatureCall = fetch.mock.calls[0];
+    expect(colorTemperatureCall[5]).not.toEqual({ id: 0, rgb: [0, 255, 2] });
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveSaturation', moveSaturationStop);
+    expect(rgbEndpoint.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...colorTemperatureCall);
+
+    // A color sent at once cancels the pending debounced moveToHue, which would otherwise overwrite it 500 ms later
+    fetch.mockClear();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHue', getMoveToHueRequest(100, 0, false));
+    expect(shellyPlusRgbwPm.colorCommandTimeout).toBeDefined();
+    await rgbEndpoint.invokeBehaviorCommand(ColorControl, 'moveToHueAndSaturation', { hue: 0, saturation: 254, transitionTime: 0, ...hsOptions });
+    expect(shellyPlusRgbwPm.colorCommandTimeout).toBeUndefined();
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(...hsArgs, { id: 0, rgb: [255, 0, 0] });
 
     fetch.mockRestore();
 
@@ -1401,7 +1926,7 @@ describe('ShellyPlatform', () => {
     if (!device) return;
     // await aggregator.add(device);
 
-    expect(device.getAllClusterServerNames()).toEqual(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']);
+    expect(device.getAllClusterServerNames()).toEqual(expectedClusterNames(['descriptor', 'matterbridge', 'bridgedDeviceBasicInformation', 'powerSource', 'fixedLabel']));
     expect(featuresFor(device, 'powerSource').wired).toBe(true);
 
     expect(device.getChildEndpoints()).toHaveLength(1);
@@ -1462,7 +1987,7 @@ describe('ShellyPlatform', () => {
 
     loggerLogSpy.mockClear();
 
-    await coverEndpoint.executeCommandHandler('identify', { identifyTime: 0 }, 'identify', {} as any, coverEndpoint);
+    await coverEndpoint.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
     expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining('Identify command received for endpoint'));
 
     await coverEndpoint.executeCommandHandler('downOrClose', {}, 'windowCovering', {} as any, coverEndpoint);
@@ -1574,19 +2099,22 @@ describe('ShellyPlatform', () => {
     // Matter uses 10000 = fully closed   0 = fully opened
     // Shelly uses 0 = fully closed   100 = fully opened
     shelly.wsServer.emit('wssupdate', shelly2PMGen3.id, { 'cover:0': { slat_pos: 0 } }); // Slats fully closed
-    await flushAsync();
-    expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(10000);
-    expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(10000);
+    await vi.waitFor(() => {
+      expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(10000);
+      expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(10000);
+    });
 
     shelly.wsServer.emit('wssupdate', shelly2PMGen3.id, { 'cover:0': { slat_pos: 50 } });
-    await flushAsync();
-    expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(5000);
-    expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(5000);
+    await vi.waitFor(() => {
+      expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(5000);
+      expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(5000);
+    });
 
     shelly.wsServer.emit('wssupdate', shelly2PMGen3.id, { 'cover:0': { slat_pos: 100 } }); // Slats fully open
-    await flushAsync();
-    expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(0);
-    expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(0);
+    await vi.waitFor(() => {
+      expect(coverEndpoint.getAttribute('windowCovering', 'currentPositionTiltPercent100ths')).toBe(0);
+      expect(coverEndpoint.getAttribute('windowCovering', 'targetPositionTiltPercent100ths')).toBe(0);
+    });
 
     // Test commands for cover tilt from Matter to Shelly
     const fetch = vi.mocked(shellyFetch).mockImplementation(async () => {
@@ -1690,6 +2218,10 @@ describe('ShellyPlatform', () => {
     expect(shellyBluGw).toBeDefined();
     if (!shellyBluGw) return;
 
+    // The same DoorWindow is paired with another gateway fixture in this suite.
+    const sensor = shellyBluGw.bthomeSensors.get('bthomesensor:209')!;
+    const doorWindow = shellyBluGw.bthomeDevices.get(sensor.addr)!;
+    doorWindow.name = `${doorWindow.name} illuminance`;
     await shelly.addDevice(shellyBluGw);
     await waitBridged(shellyBluGw);
     expect(shellyPlatform.bridgedDevices.has('shellyblugwg3-34CDB077BCD4')).toBe(true);
@@ -1721,9 +2253,196 @@ describe('ShellyPlatform', () => {
     fetch.mockRestore();
 
     await shellyPlatform.onConfigure();
+    // Let the BLU updates settle, so destroy() clears the timers they start and none reaches the next tests
+    await flushAsync();
+    const illuminance = shellyPlatform.bluBridgedDevices.get(sensor.addr)?.getChildEndpointById('Illuminance');
+    expect(illuminance?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(15442); // 35 lux
 
     cleanup();
     shellyBluGw.destroy();
+  });
+
+  test('should send the setpoint and system mode when the Gen 1 shellytrv thermostat changes', async () => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellytrv-60A423D0E032.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} thermostat`;
+    const fetch = vi.mocked(shellyFetch).mockResolvedValue({});
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id)!;
+      const child = endpoint.getChildEndpointById('thermostat:0')!;
+      expect(child).toBeDefined();
+      expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(500);
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Heat);
+      // Fake only the timers of the delayed requests, once matter.js has added the endpoint
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fetch.mockClear();
+
+      // Two changes from a controller within the delay send only the last setpoint
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: Thermostat.SetpointRaiseLowerMode.Heat, amount: 100 });
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: Thermostat.SetpointRaiseLowerMode.Heat, amount: 65 });
+      expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(2150);
+      vi.advanceTimersByTime(1999);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t=21.5');
+
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', Thermostat.SystemMode.Off, Thermostat.SystemMode.Heat);
+      vi.advanceTimersByTime(4999);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t_enabled=false');
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', Thermostat.SystemMode.Heat, Thermostat.SystemMode.Off);
+      vi.advanceTimersByTime(5000);
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'settings/thermostats/0?target_t_enabled=true');
+
+      await child.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}${child.name}${nf}`));
+
+      // Updates from the Shelly are not sent back
+      vi.useRealTimers();
+      device.thermostatSetpointTimeout = undefined;
+      device.thermostatSystemModeTimeout = undefined;
+      const component = device.getComponent('thermostat:0');
+      component?.setValue('target_t', { enabled: false, value: 18, value_op: 8, units: 'C' });
+      component?.setValue('tmp', { value: 19.5, units: 'C', is_valid: true });
+      await flushAsync();
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
+      expect(child.getAttribute(Thermostat.id, 'occupiedHeatingSetpoint')).toBe(1800);
+      expect(child.getAttribute(Thermostat.id, 'localTemperature')).toBe(1950);
+      expect(device.thermostatSetpointTimeout).toBeUndefined();
+      expect(device.thermostatSystemModeTimeout).toBeUndefined();
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      cleanup();
+      device.destroy();
+      vi.useRealTimers();
+      fetch.mockRestore();
+    }
+  });
+
+  test.each([
+    { type: 'heating', setpoint: 'occupiedHeatingSetpoint', mode: Thermostat.SystemMode.Heat, raiseLowerMode: Thermostat.SetpointRaiseLowerMode.Heat },
+    { type: 'cooling', setpoint: 'occupiedCoolingSetpoint', mode: Thermostat.SystemMode.Cool, raiseLowerMode: Thermostat.SetpointRaiseLowerMode.Cool },
+  ])('should send the setpoint and system mode when the Gen 2 $type thermostat changes', async ({ type, setpoint, mode, raiseLowerMode }) => {
+    const device = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellywalldisplay-00082261E102.thermostat.json'));
+    expect(device).toBeDefined();
+    if (!device) return;
+    device.name = `${device.name} thermostat ${type}`;
+    device.getComponent('thermostat:0')?.setValue('type', type);
+    const fetch = vi.mocked(shellyFetch).mockResolvedValue({});
+    try {
+      await shelly.addDevice(device);
+      await waitBridged(device);
+      const endpoint = shellyPlatform.bridgedDevices.get(device.id)!;
+      const child = endpoint.getChildEndpointById('thermostat:0')!;
+      expect(child).toBeDefined();
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2500);
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(mode);
+      // Fake only the timers of the delayed requests, once matter.js has added the endpoint
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fetch.mockClear();
+
+      // Two changes from a controller within the delay send only the last setpoint
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: raiseLowerMode, amount: 10 });
+      await child.invokeBehaviorCommand(Thermostat, 'setpointRaiseLower', { mode: raiseLowerMode, amount: 15 });
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2750);
+      vi.advanceTimersByTime(4999);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, target_C: 27.5 } });
+
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', Thermostat.SystemMode.Off, mode);
+      vi.advanceTimersByTime(5000);
+      expect(fetch).toHaveBeenCalledTimes(2);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, enable: false } });
+      await invokeSubscribeHandler(child, Thermostat, 'systemMode', mode, Thermostat.SystemMode.Off);
+      vi.advanceTimersByTime(5000);
+      expect(fetch).toHaveBeenCalledTimes(3);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, device.host, device.port, 'Thermostat.SetConfig', { config: { id: 0, enable: true } });
+
+      await child.invokeBehaviorCommand(Identify, 'identify', { identifyTime: 0 });
+      expect(loggerLogSpy).toHaveBeenCalledWith(LogLevel.INFO, expect.stringContaining(`Identify command received for endpoint ${or}${child.name}${nf}`));
+
+      vi.useRealTimers();
+      device.thermostatSetpointTimeout = undefined;
+      device.thermostatSystemModeTimeout = undefined;
+      // onConfigure restores the setpoint of the Shelly component
+      await shellyPlatform.onConfigure();
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2500);
+
+      // Updates from the Shelly
+      device.getComponent('thermostat:0')?.setValue('target_C', 23);
+      device.getComponent('thermostat:0')?.setValue('enable', false);
+      await flushAsync();
+      expect(child.getAttribute(Thermostat.id, setpoint)).toBe(2300);
+      expect(child.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
+
+      // The local changes are not sent back
+      expect(device.thermostatSetpointTimeout).toBeUndefined();
+      expect(device.thermostatSystemModeTimeout).toBeUndefined();
+    } finally {
+      cleanup();
+      device.destroy();
+      vi.useRealTimers();
+      fetch.mockRestore();
+    }
+  });
+
+  test('should send the setpoint and restore the Heat mode when the BLU Trv thermostat changes', async () => {
+    shellyPlatform.config.enableBleDiscover = true;
+    const gateway = await ShellyDevice.create(shelly, log, path.join('src', 'mock', 'shellyblugwg3-34CDB077BCD4.json'));
+    expect(gateway).toBeDefined();
+    if (!gateway) return;
+    gateway.name = `${gateway.name} thermostat`;
+    for (const bthomeDevice of gateway.bthomeDevices.values()) bthomeDevice.name = `${bthomeDevice.name} thermostat`;
+    const trv = Array.from(gateway.bthomeDevices.values()).find((bthomeDevice) => bthomeDevice.blutrv_id === 201);
+    expect(trv?.model).toBe('Shelly BLU Trv');
+    if (!trv) return;
+    const fetch = vi.mocked(shellyFetch).mockResolvedValue({});
+    try {
+      await shelly.addDevice(gateway);
+      await waitBridged(gateway);
+      const endpoint = shellyPlatform.bluBridgedDevices.get(trv.addr)!;
+      expect(endpoint).toBeDefined();
+      expect(endpoint.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Heat);
+      // Fake only the timers of the delayed requests, once matter.js has added the endpoints
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      fetch.mockClear();
+
+      // Two changes within the delay send only the last setpoint
+      await endpoint.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 1800);
+      await endpoint.setAttribute(Thermostat.id, 'occupiedHeatingSetpoint', 1950);
+      vi.advanceTimersByTime(4999);
+      expect(fetch).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenLastCalledWith(shelly, endpoint.log, gateway.host, gateway.port, 'BluTrv.Call', {
+        id: 201,
+        method: 'Trv.SetTarget',
+        params: { id: 0, target_C: 19.5 },
+      });
+
+      // The BLU Trv cannot be turned off: the system mode goes back to Heat without any request
+      await endpoint.setAttribute(Thermostat.id, 'systemMode', Thermostat.SystemMode.Off);
+      expect(endpoint.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Off);
+      vi.advanceTimersByTime(5000);
+      vi.useRealTimers();
+      await flushAsync();
+      expect(endpoint.getAttribute(Thermostat.id, 'systemMode')).toBe(Thermostat.SystemMode.Heat);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      cleanup();
+      gateway.destroy();
+      vi.useRealTimers();
+      fetch.mockRestore();
+    }
   });
 
   it('should load and save the stored devices', async () => {

@@ -1,7 +1,7 @@
 # <img src="https://matterbridge.io/assets/matterbridge.svg" alt="Matterbridge Logo" width="64px" height="64px">&nbsp;&nbsp;&nbsp;Matterbridge shelly plugin changelog
 
 [![npm version](https://img.shields.io/npm/v/matterbridge-shelly.svg)](https://www.npmjs.com/package/matterbridge-shelly)
-[![npm downloads](https://img.shields.io/npm/dt/matterbridge-shelly.svg)](https://www.npmjs.com/package/matterbridge-shelly)
+[![npm downloads](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Luligu/b21088ab9c9f2b119b42c33f0fef218d/raw/npm-matterbridge-shelly.json)](https://www.npmjs.com/package/matterbridge-shelly)
 [![Docker Version](https://img.shields.io/docker/v/luligu/matterbridge/latest?label=docker%20version)](https://hub.docker.com/r/luligu/matterbridge)
 [![Docker Pulls](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/Luligu/b21088ab9c9f2b119b42c33f0fef218d/raw/docker.json)](https://hub.docker.com/r/luligu/matterbridge)
 ![Node.js CI](https://github.com/Luligu/matterbridge-shelly/actions/workflows/build.yml/badge.svg)
@@ -31,6 +31,90 @@ If you like this project and find it useful, please consider giving it a star on
 <a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="120"></a>
 
 ---
+
+## [2.9.0] - 2026-12-23
+
+### Breaking changes
+
+- [matterbridge]: Require matterbridge v.3.11.8, which lists nested endpoints in the Bridged Node `PartsList` and in `PowerSource.EndpointList`, and use the updated multicast interface API.
+
+### Added
+
+- [lnm]: Add a standalone multicast listener for Shelly LNM status and event messages.
+- [lnm]: Add a standalone `shelly-lnm` command to monitor LNM messages.
+- [udp]: Add a standalone `shelly-udp` command to monitor UDP RPC messages.
+- [coiot]: Add a standalone `shelly-coiot` command to monitor Shelly Gen 1 CoIoT messages, with `--request` to send multicast `/cit/s` and `/cit/d` requests.
+- [mdns]: Add a standalone `shelly-mdns` command to monitor the Shelly devices discovered with mDNS.
+- [mdns]: `shelly-mdns` only listens by default and sends the mDNS queries with `--query`; the verbose output logs only the Shelly messages.
+- [shelly]: Verified `firmware 2.2.0` and `firmware 2.2.1` (Gen3, Gen4 and Pro).
+- [shelly]: Verified `firmware 2.0.3` (Flood Gen4, H&T Gen3, Plus RGBW PM, Plus Smoke).
+- [shelly]: Verified `firmware 1.7.6` (Plus and Mini Gen2).
+- [shelly]: Verified `Wall Display firmware 2.8.5`.
+- [test]: Refresh the device fixtures.
+- [agents]: Add `.agents/skills/chip-tool/SKILL.md`, `.claude/skills/chip-tool/SKILL.md` and `.github/skills/chip-tool/SKILL.md` v.1.0.0.
+- [agents]: Add `.agents/skills/chip-tool/scripts/preflight.mjs`.
+
+### Changed
+
+- [helpers]: Remove the local HSV, hsvColorToRgbColor and rgbColorToHsvColor copies and import them from `matterbridge/utils`, now that Matterbridge 3.11.7 is required.
+- [module]: Remove the `Math.max(currentY, 1)` guard before `xyColorToRgbColor`, since Matterbridge 3.11.7 clamps `y = 0` itself.
+- [coiot]: Use Matterbridge CoAP for Shelly Gen 1 CoIoT updates and queries, and rename `CoapServer` to `CoiotServer`.
+- [coiot]: Add `getMulticastDeviceDescription()` to query the CoIoT multicast group for `/cit/d`.
+- [mdns]: Use Matterbridge mDNS (`matterbridge/dgram`) in `MdnsScanner` instead of `multicast-dns`; the first query is sent once the socket is ready, and in debug mode the messages are logged with the Matterbridge mDNS logger.
+- [package]: Remove the `multicast-dns` and `@types/multicast-dns` dependencies.
+- [agents]: Update `AGENTS.md` to v.1.0.16.
+- [package]: Bump `oxfmt` to v.0.84.0.
+- [package]: Bump `oxlint` to v.1.99.0.
+- [agents]: Update `.agents/README.md` to v.1.0.8.
+- [vscode]: Update `.vscode/settings.json` to v.1.0.23.
+- [config]: Update `SHARED-AGENTS.md` to v.1.0.2.
+- [switch] [light] [cover] [thermostat]: Forward the executed `identify`, `on` and `off` commands with `subscribeCommand()` instead of `addCommandHandler()`: a Toggle is forwarded as the `On()` or `Off()` it delegates to.
+- [light]: Forward the executed `moveToLevel` and `moveToLevelWithOnOff` commands with `subscribeCommand()` instead of `addCommandHandler()`: the level clipped to MinLevel and MaxLevel is sent and a `moveToLevel` skipped while off (ExecuteIfOff = 0) is no longer forwarded.
+- [light]: Forward the `move`, `moveWithOnOff`, `step`, `stepWithOnOff`, `stop` and `stopWithOnOff` commands with the final level: the transitions are not managed, so the level is reached at once and a stop sends the current level again.
+- [light]: Forward the executed `moveToColorTemperature` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColorTemperature`, `stepColorTemperature` and `stopMoveStep`. With managed transitions disabled, moves and steps send the final color temperature immediately, and `stopMoveStep` resends the current temperature in color temperature mode.
+- [light]: Forward the executed `moveToHue`, `moveToSaturation` and `moveToHueAndSaturation` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveSaturation`, `stepHue`, `stepSaturation` and `stopMoveStep` in hue and saturation mode. Steps send the final CurrentHue and CurrentSaturation immediately, `moveSaturation` sends the 254 or 0 Matterbridge sets, `moveHue` sends nothing and logs a warning (no end point), and `stopMoveStep` resends the current color.
+- [light]: Forward the executed `moveToColor` with `subscribeCommand()` instead of `addCommandHandler()`, and add `moveColor`, `stepColor` and `stopMoveStep` in xy mode. With managed transitions disabled, steps send the final CurrentX and CurrentY immediately as RGB, `moveColor` sends the end point Matterbridge sets, each axis with a nonzero rate at its CurrentX/CurrentY limit (both rates zero resend the current color of the active color mode), and `stopMoveStep` resends the current color. The Shelly color update keeps the hue and saturation mode (most controllers, i.e. Apple Home, do not support xy), so `stepColor` and `moveColor` start from the xy converted from hue and saturation.
+- [package]: Bump `ws` to v.8.23.4.
+- [package]: Bump `@types/node` to v.26.6.12.
+- [agents]: Update `.agents/rules/chip-tests.instructions.md`, `.claude/rules/chip-tests/chip-tests.instructions.md` and `.github/instructions/chip-tests/chip-tests.instructions.md` to v.1.0.2.
+- [package]: Bump `oxlint-tsgolint` to v.7.1.2000.
+- [package]: Bump `typescript` to v.7.1.2.
+- [agents]: Update `.agents/rules/testing.instructions.md`, `.claude/rules/testing/testing.instructions.md` and `.github/instructions/testing/testing.instructions.md` to v.1.0.9.
+- [agents]: Update `.claude/settings.json` to v.1.0.13.
+- [codex]: Update `.codex/config.toml` to v.1.0.10.
+- [styleguide]: Update `STYLEGUIDE.md` to v.1.2.0.
+- [config]: Update `src/shellyDevice.ts`.
+- [config]: Update `src/wsClient.ts`.
+- [config]: Update `vitest/wsClient.test.ts`.
+
+### Fixed
+
+- [badges]: Retry HTTP 409 conflicts when multiple repositories update the shared Gist.
+- [cli]: Reject timeouts above the Node.js timer limit in `shelly-lnm` and `shelly-udp`.
+- [light]: `moveToLevelWithOnOff`, `moveWithOnOff` and `stepWithOnOff` send `On()` with the level above MinLevel and `Off()` at MinLevel: a Shelly does not change its on/off state with the brightness alone.
+- [light]: Keep the exact Matter level when the Shelly brightness update is the echo of a `Level()` command (i.e. level 1 no longer comes back as 3), with the `matterToShelly()` and `shellyToMatter()` helpers.
+- [light]: Use reciprocal Kelvin and mired conversion for native color temperature commands and reports, and advertise each light's supported range.
+- [light]: Convert CurrentY 0 as 1 when sending an xy color: the xy to RGB conversion divides by y and sent an invalid blue channel.
+- [light]: Use HSV instead of HSL between the Matter hue and saturation and the Shelly RGB, with the `hsvColorToRgbColor()` and `rgbColorToHsvColor()` helpers: a pale color is no longer reported fully saturated, and a lower saturation no longer dims the light (saturation 0 is white, not gray).
+- [light]: Keep the current hue when the Shelly reports a color with saturation 0 (white or gray has no hue): a following saturation command started from red.
+- [light]: `moveColor` with both rates zero sends the color of the active color mode: in hue and saturation mode it sent the stale CurrentX and CurrentY.
+- [light]: A color command sent at once cancels a pending debounced `moveToHue` or `moveToSaturation`, which overwrote it 500 ms later.
+- [light]: Set EnhancedColorMode with ColorMode when the Shelly reports a color (Matter 1.6.1 § 3.2.7.13).
+- [light]: `moveColorTemperature` and `moveSaturation` with MoveMode Stop send the color of the active color mode: they sent the stale color temperature or hue and saturation.
+- [thermostat]: Send only the changes made by a controller to the Gen 1 and Gen 2+ thermostats: the updates from the Shelly were sent back to it.
+- [thermostat]: The controller has priority: a pending controller command (2 to 5 s) is still sent when the Gen 1 or Gen 2+ thermostat is changed on the device in the meantime.
+- [illuminance]: Use `luxToMatter()` for Gen 1, Gen 2+ and BLU sensors so 1 lux reports as 1 and 100 lux as 20001 (Matter 1.6.1 Application Cluster § 2.2.5.1).
+- [illuminance]: Initialize Gen 2+ sensors with the first lux reading so `MeasuredValue` is available at startup.
+- [powerSource]: Tag a `devicepower:0` component with no `battery` property (i.e. Wall Display) with `PowerSourceTag.Grid` and give it a wired `PowerSource` cluster, whatever the `external.present` value: the device was left untagged and without the cluster when `external` was missing, invalid or briefly `false`.
+- [powerSource]: Report a `Critical` battery instead of `Ok` when a device is added with the battery at 0%.
+- [powerSource]: Report a `devicepower:0` battery as `Warning` from 10% to 19% and `Ok` at 20% when a device is added, as the updates already do: it was `Critical` up to 20%.
+- [smoke]: Report the alarm of a Shelly Smoke Gen 1 from both the status poll and the first CoIoT message: Matter could stay at `Normal`.
+- [powerMeter]: Tag the `em:0` (total) and `em:1`, `em:2` and `em:3` (phase A, B and C) endpoints of the triphase devices (Pro 3EM and 3EM-63 Gen3) with the Electrical Measurement namespace tags `Ac` and `AcPhase1` to `AcPhase3` instead of the Common Number tags, per the Device Library § 14.9.6.1. These standard tags describe themselves, so they carry no Label (Matter 1.6.1 Core § 7.19.2.46), and they apply only to the `em:` components.
+- [powerMeter]: Nest the phase endpoints `em:1`, `em:2` and `em:3` of the triphase devices (Pro 3EM and 3EM-63 Gen3) under the total endpoint `em:0`, per the Device Library § 14.9.6.1 (figure 31): `em:0` keeps the Tree Topology and its PartsList lists the three phases, so the total measures itself and its phases. Node Topology would claim the total measures the whole bridge node. `onConfigure()` configures the nested phases too.
+- [test]: Send multicast test datagrams over loopback (`127.0.0.1`) in `coiotServer.test.ts` and `lnmServer.test.ts` and handle send errors cleanly, fixing macOS CI `EHOSTUNREACH` failures (https://github.com/Luligu/matterbridge-shelly/issues/221). Thanks to https://github.com/lboue.
+- [test]: Raise `beforeAll`/`afterAll` hook timeouts to 30 s in `module.test.ts` and `updateHandler.test.ts`, and await both tilt attributes with `vi.waitFor()` in `module.test.ts`.
+
+<a href="https://www.buymeacoffee.com/luligugithub"><img src="https://matterbridge.io/assets/bmc-button.svg" alt="Buy me a coffee" width="80"></a>
 
 ## [2.8.3] - 2026-11-29
 

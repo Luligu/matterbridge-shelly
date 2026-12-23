@@ -3,11 +3,11 @@
     "name": "Living room Shutter",
     "id": "shellyplus2pm-08f9e0fd173c",
     "mac": "08F9E0FD173C",
-    "slot": 1,
+    "slot": 0,
     "model": "SNSW-102P16EU",
     "gen": 2,
-    "fw_id": "20260311-095847/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143035/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "Plus2PM",
     "auth_en": false,
     "auth_domain": null,
@@ -16,7 +16,7 @@
   },
   "settings": {
     "ble": {
-      "enable": false,
+      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -99,7 +99,7 @@
       "device": {
         "name": "Living room Shutter",
         "mac": "08F9E0FD173C",
-        "fw_id": "20260311-095847/1.7.5-g9979d16",
+        "fw_id": "20261026-143035/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false,
         "profile": "cover",
@@ -129,7 +129,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 31
+      "cfg_rev": 33
     },
     "wifi": {
       "ap": {
@@ -181,18 +181,18 @@
       "source": "init",
       "state": "open",
       "apower": 0,
-      "voltage": 233.4,
+      "voltage": 234.9,
       "current": 0,
       "pf": 0,
       "freq": 50,
       "aenergy": {
         "total": 7.073,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361980
+        "minute_ts": 1795955100
       },
       "temperature": {
-        "tC": 50.9,
-        "tF": 123.6
+        "tC": 49,
+        "tF": 120.3
       },
       "pos_control": true,
       "last_direction": "open",
@@ -212,37 +212,37 @@
     "sys": {
       "mac": "08F9E0FD173C",
       "restart_required": false,
-      "time": "13:13",
-      "unixtime": 1779361984,
-      "last_sync_ts": 1779360997,
-      "uptime": 3631204,
-      "ram_size": 249212,
-      "ram_free": 126264,
-      "ram_min_free": 99088,
+      "time": "13:25",
+      "unixtime": 1795955103,
+      "last_sync_ts": 1795953936,
+      "uptime": 2395166,
+      "ram_size": 263988,
+      "ram_free": 109004,
+      "ram_min_free": 74604,
       "fs_size": 393216,
       "fs_free": 114688,
-      "cfg_rev": 31,
+      "cfg_rev": 33,
       "kvs_rev": 0,
       "schedule_rev": 2,
       "webhook_rev": 1,
       "btrelay_rev": 0,
       "available_updates": {},
       "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.70.21",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -52
+      "rssi": -49
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 31,
+  "cfg_rev": 33,
   "offset": 0,
   "total": 0
 }

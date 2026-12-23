@@ -3,19 +3,19 @@
     "name": "DALI Dimmer Gen3",
     "id": "shellyddimmerg3-84fce636832c",
     "mac": "84FCE636832C",
-    "slot": 0,
+    "slot": 1,
     "model": "S3DM-0A1WW",
     "gen": 3,
-    "fw_id": "20260311-095836/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150152/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "DDimmerG3",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -63,13 +63,13 @@
         "brightness": 50,
         "active_between": []
       },
-      "button_fade_rate": 1,
       "button_presets": {
         "button_doublepush": {
           "brightness": 100
         }
       },
-      "in_mode": "dual_dim"
+      "in_mode": "dual_dim",
+      "button_fade_rate": 1
     },
     "mqtt": {
       "enable": false,
@@ -88,10 +88,12 @@
       "device": {
         "name": "DALI Dimmer Gen3",
         "mac": "84FCE636832C",
-        "fw_id": "20260311-095836/1.7.5-g9979d16",
+        "fw_id": "20261109-150152/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
-        "addon_type": null
+        "addon_type": null,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -101,6 +103,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -115,7 +120,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 25
+      "cfg_rev": 30
     },
     "wifi": {
       "ap": {
@@ -158,10 +163,11 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "84:fc:e6:36:83:2e,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": true
     },
@@ -180,11 +186,12 @@
     "light:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "output": false,
       "brightness": 0,
       "temperature": {
-        "tC": 62.1,
-        "tF": 143.8
+        "tC": 58.3,
+        "tF": 136.9
       }
     },
     "mqtt": {
@@ -193,35 +200,36 @@
     "sys": {
       "mac": "84FCE636832C",
       "restart_required": false,
-      "time": "13:16",
-      "unixtime": 1779362164,
-      "last_sync_ts": 1779360596,
-      "uptime": 3630706,
-      "ram_size": 262528,
-      "ram_free": 126552,
-      "ram_min_free": 96164,
-      "fs_size": 1048576,
-      "fs_free": 573440,
-      "cfg_rev": 25,
+      "time": "13:39",
+      "unixtime": 1795955973,
+      "last_sync_ts": 1795955237,
+      "uptime": 1201788,
+      "ram_size": 274960,
+      "ram_free": 96132,
+      "ram_min_free": 62984,
+      "fs_size": 917504,
+      "fs_free": 405504,
+      "cfg_rev": 30,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 106,
+      "btrelay_rev": 107,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "available_updates": {},
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.57",
+      "sta_ip": "192.168.68.97",
       "status": "got ip",
       "ssid": "",
-      "bssid": "20:23:51:59:e7:ac",
+      "channel": 5,
       "rssi": -68,
+      "bssid": "20:23:51:59:e7:ac",
       "sta_ip6": ["fe80::86fc:e6ff:fe36:832c", "fd78:cbf8:4939:46e2:86fc:e6ff:fe36:832c"]
     },
     "ws": {
@@ -229,7 +237,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 25,
+  "cfg_rev": 30,
   "offset": 0,
   "total": 0
 }

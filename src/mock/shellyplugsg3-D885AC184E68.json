@@ -1,0 +1,285 @@
+{
+  "shelly": {
+    "name": "Kitchen Toaster plug ",
+    "id": "shellyplugsg3-d885ac184e68",
+    "mac": "D885AC184E68",
+    "slot": 1,
+    "model": "S3PL-00112EU",
+    "gen": 3,
+    "fw_id": "20261109-150344/2.2.0-g7968dca",
+    "ver": "2.2.0",
+    "app": "PlugSG3",
+    "auth_en": false,
+    "auth_domain": null,
+    "matter": true,
+    "provision": "complete",
+    "enhanced_security": false
+  },
+  "settings": {
+    "ble": {
+      "rpc": {
+        "enable": true
+      }
+    },
+    "bthome": {},
+    "cloud": {
+      "enable": false,
+      "server": "iot.shelly.cloud:6012/jrpc"
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "knx": {
+      "enable": false,
+      "ia": "15.15.255",
+      "routing": {
+        "addr": "224.0.23.12:3671"
+      }
+    },
+    "matter": {
+      "enable": true
+    },
+    "mqtt": {
+      "enable": false,
+      "server": null,
+      "client_id": "shellyplugsg3-d885ac184e68",
+      "user": null,
+      "ssl_ca": null,
+      "topic_prefix": "shellyplugsg3-d885ac184e68",
+      "rpc_ntf": true,
+      "status_ntf": false,
+      "use_client_cert": false,
+      "enable_rpc": true,
+      "enable_control": true
+    },
+    "plugs_ui": {
+      "leds": {
+        "mode": "power",
+        "colors": {
+          "switch:0": {
+            "on": {
+              "rgb": [0, 100, 0],
+              "brightness": 100
+            },
+            "off": {
+              "rgb": [100, 0, 0],
+              "brightness": 100
+            }
+          },
+          "power": {
+            "brightness": 100
+          }
+        },
+        "night_mode": {
+          "enable": true,
+          "brightness": 20,
+          "active_between": ["23:00", "07:00"]
+        }
+      },
+      "controls": {
+        "switch:0": {
+          "in_mode": "momentary"
+        }
+      }
+    },
+    "switch:0": {
+      "id": 0,
+      "name": null,
+      "initial_state": "restore_last",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "power_limit": 2500,
+      "voltage_limit": 280,
+      "autorecover_voltage_errors": false,
+      "current_limit": 12,
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
+    },
+    "sys": {
+      "device": {
+        "name": "Kitchen Toaster plug ",
+        "mac": "D885AC184E68",
+        "fw_id": "20261109-150344/2.2.0-g7968dca",
+        "discoverable": true,
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
+      },
+      "location": null,
+      "debug": {
+        "level": 2,
+        "file_level": null,
+        "mqtt": {
+          "enable": false
+        },
+        "websocket": {
+          "enable": false
+        },
+        "file_log": {
+          "enable": false
+        },
+        "udp": {
+          "addr": null
+        }
+      },
+      "ui_data": {
+        "device_revision": "1-12"
+      },
+      "rpc_udp": {
+        "dst_addr": null,
+        "listen_port": null
+      },
+      "sntp": {
+        "server": "time.cloudflare.com"
+      },
+      "cfg_rev": 21
+    },
+    "wifi": {
+      "ap": {
+        "ssid": "",
+        "is_open": true,
+        "enable": false,
+        "range_extender": {
+          "enable": false
+        }
+      },
+      "sta": {
+        "ssid": "",
+        "is_open": false,
+        "enable": true,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "sta1": {
+        "ssid": "",
+        "is_open": true,
+        "enable": false,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "roam": {
+        "rssi_thr": -80,
+        "interval": 60
+      }
+    },
+    "ws": {
+      "enable": false,
+      "server": null,
+      "ssl_ca": "ca.pem"
+    }
+  },
+  "status": {
+    "ble": {
+      "addr": "d8:85:ac:18:4e:6a,p",
+      "flags": ["advertising"]
+    },
+    "bthome": {},
+    "cloud": {
+      "connected": false
+    },
+    "infino:0": {
+      "id": 0
+    },
+    "knx": {},
+    "matter": {
+      "num_fabrics": 0,
+      "commissionable": false
+    },
+    "mqtt": {
+      "connected": false
+    },
+    "plugs_ui": {},
+    "switch:0": {
+      "id": 0,
+      "source": "init",
+      "tag": null,
+      "output": true,
+      "apower": 0,
+      "voltage": 235.8,
+      "freq": 50,
+      "current": 0,
+      "aenergy": {
+        "total": 1332.601,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795956000
+      },
+      "ret_aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795956000
+      },
+      "counts": {
+        "on_time": 6027600,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 5460,
+        "on_above_thr_rst_ts": 0
+      },
+      "temperature": {
+        "tC": 44.4,
+        "tF": 111.9
+      }
+    },
+    "sys": {
+      "mac": "D885AC184E68",
+      "restart_required": false,
+      "time": "13:40",
+      "unixtime": 1795956009,
+      "last_sync_ts": 1795954948,
+      "uptime": 1306045,
+      "ram_size": 271336,
+      "ram_free": 88660,
+      "ram_min_free": 48264,
+      "fs_size": 917504,
+      "fs_free": 413696,
+      "cfg_rev": 21,
+      "kvs_rev": 2,
+      "schedule_rev": 2,
+      "webhook_rev": 0,
+      "btrelay_rev": 0,
+      "bthc_rev": 0,
+      "available_updates": {},
+      "reset_reason": 3,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
+    },
+    "wifi": {
+      "sta_ip": "192.168.68.59",
+      "status": "got ip",
+      "ssid": "",
+      "channel": 5,
+      "rssi": -53,
+      "bssid": "20:23:51:59:e7:ac",
+      "sta_ip6": ["fe80::da85:acff:fe18:4e68", "fd78:cbf8:4939:46e2:da85:acff:fe18:4e68"]
+    },
+    "ws": {
+      "connected": false
+    }
+  },
+  "components": [],
+  "cfg_rev": 21,
+  "offset": 0,
+  "total": 0
+}

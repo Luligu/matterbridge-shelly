@@ -60,7 +60,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.78"
+      "data": "192.168.68.67"
     },
     {
       "name": "1PM Plus._http._tcp.local",
@@ -81,7 +81,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=Plus1PM", "ver=1.7.5"]
+      "data": ["gen=2", "app=Plus1PM", "ver=1.7.6"]
     },
     {
       "name": "1PM-Plus.local",
@@ -89,7 +89,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.68.78"
+      "data": "192.168.68.67"
     }
   ]
 }

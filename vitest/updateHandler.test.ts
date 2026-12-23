@@ -10,9 +10,9 @@ const MATTER_CREATE_ONLY = false;
 
 import path from 'node:path';
 
-import type { MatterbridgeEndpoint, PlatformMatterbridge } from 'matterbridge';
+import { featuresFor, type MatterbridgeEndpoint, type PlatformMatterbridge } from 'matterbridge';
 import { CYAN, db, dn, hk, idn, LogLevel, nf, rs, zb } from 'matterbridge/logger';
-import { PowerSource } from 'matterbridge/matter/clusters';
+import { ColorControl, ElectricalEnergyMeasurement, ElectricalPowerMeasurement, IlluminanceMeasurement, LevelControl, PowerSource } from 'matterbridge/matter/clusters';
 import { flushAsync } from 'matterbridge/test-utils';
 import {
   addMatterbridge,
@@ -32,7 +32,7 @@ import {
 } from 'matterbridge/test-utils/vitest';
 import { waiter } from 'matterbridge/utils';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { MdnsScanner } from '../src/mdnsScanner.js';
 import { ShellyPlatform, type ShellyPlatformConfig } from '../src/module.js';
 import type { Shelly } from '../src/shelly.js';
@@ -40,7 +40,7 @@ import { ShellyComponent } from '../src/shellyComponent.js';
 import { ShellyDevice } from '../src/shellyDevice.js';
 import { ShellyProperty } from '../src/shellyProperty.js';
 import { UdpServer } from '../src/udpServer.js';
-import { shellyUpdateHandler } from '../src/updateHandler.js';
+import { findChildEndpointById, shellyUpdateHandler, updateShellyColorTemperature } from '../src/updateHandler.js';
 import { WsClient } from '../src/wsClient.js';
 import { WsServer } from '../src/wsServer.js';
 
@@ -87,9 +87,9 @@ describe('ShellyPlatform', () => {
 
   const address = 'c4:cb:76:b3:cd:1f';
 
-  const coapServerStartSpy = vi.spyOn(CoapServer.prototype, 'start').mockImplementation(() => {});
-  const coapServerStopSpy = vi.spyOn(CoapServer.prototype, 'stop').mockImplementation(() => {});
-  const coapServerRegisterDeviceSpy = vi.spyOn(CoapServer.prototype, 'registerDevice').mockImplementation(async (host: string, id: string, registerOnly: boolean) => {});
+  const coapServerStartSpy = vi.spyOn(CoiotServer.prototype, 'start').mockImplementation(() => {});
+  const coapServerStopSpy = vi.spyOn(CoiotServer.prototype, 'stop').mockImplementation(() => {});
+  const coapServerRegisterDeviceSpy = vi.spyOn(CoiotServer.prototype, 'registerDevice').mockImplementation(async (host: string, id: string, registerOnly: boolean) => {});
   const udpServerStartSpy = vi.spyOn(UdpServer.prototype, 'start').mockImplementation(() => {});
   const udpServerStopSpy = vi.spyOn(UdpServer.prototype, 'stop').mockImplementation(() => {});
   const wsServerStartSpy = vi.spyOn(WsServer.prototype, 'start').mockImplementation(() => {});
@@ -125,7 +125,7 @@ describe('ShellyPlatform', () => {
     await createServerNode(MATTER_PORT);
     if (!MATTER_CREATE_ONLY) await startServerNode();
     matterbridge = getMatterbridge();
-  });
+  }, 30000);
 
   beforeEach(async () => {
     // Clear all mocks before each test
@@ -144,7 +144,7 @@ describe('ShellyPlatform', () => {
     await destroyTestEnvironment();
     // Restore all mocks
     vi.restoreAllMocks();
-  });
+  }, 30000);
 
   it('should initialize platform with config name and version', () => {
     shellyPlatform = new ShellyPlatform(matterbridge, log, mockConfig);
@@ -162,7 +162,7 @@ describe('ShellyPlatform', () => {
     // Shelly Gen1
     { id: 'shelly1-34945472A643', host: '192.168.1.240', port: 80, gen: 1 },
     { id: 'shelly1l-E8DB84AAD781', host: '192.168.1.241', port: 80, gen: 1 },
-    { id: 'shellybulbduo-34945479CFA4', host: '192.168.1.154', port: 80, gen: 1 },
+    { id: 'shellybulbduo-3494546BA551', host: '192.168.68.87', port: 80, gen: 1 },
     { id: 'shellybutton1-485519F31EA3', host: '192.168.1.233', port: 80, gen: 1 },
     { id: 'shellycolorbulb-485519EE12A7', host: '192.168.1.155', port: 80, gen: 1 },
     { id: 'shellydimmer2-98CDAC0D01BB', host: '192.168.1.184', port: 80, gen: 1 },
@@ -297,6 +297,156 @@ describe('ShellyPlatform', () => {
       });
     }
 
+    if (shellyId.id === 'shellypro3em-A0DD6CA0C27C') {
+      it(`should nest the phase endpoints under the em:0 Tree Topology total`, async () => {
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        // Device Library § 14.9.6.1 (figure 31): em:0 (total) is a Tree Topology endpoint whose PartsList holds the three phases
+        const em0 = endpoint.getChildEndpointById('em:0');
+        expect(em0).not.toBeUndefined();
+        if (!em0) return;
+        expect(featuresFor(em0, 'powerTopology')).toEqual(expect.objectContaining({ treeTopology: true, nodeTopology: false }));
+        const phases = ['em:1', 'em:2', 'em:3'].map((id) => em0.getChildEndpointById(id));
+        expect(phases.map((phase) => phase?.id)).toEqual(['em:1', 'em:2', 'em:3']);
+        expect(em0.getAttribute('descriptor', 'partsList')).toEqual(phases.map((phase) => phase?.number));
+        expect(['em:1', 'em:2', 'em:3'].map((id) => endpoint?.getChildEndpointById(id))).toEqual([undefined, undefined, undefined]);
+        expect(findChildEndpointById(endpoint, 'em:2')).toBe(phases[1]);
+        expect(findChildEndpointById(endpoint, 'unknown')).toBeUndefined();
+      });
+
+      it(`should route the phase updates to the nested phase endpoints`, async () => {
+        expect(device).not.toBeUndefined();
+        if (!device) return;
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const phaseB = findChildEndpointById(endpoint, 'em:2');
+        expect(phaseB).not.toBeUndefined();
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'em:0', 'b_act_power', 123.4);
+        await flushAsync();
+        expect(phaseB?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(123400);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'em:3', 'act_power', 56.7);
+        await flushAsync();
+        expect(findChildEndpointById(endpoint, 'em:3')?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(56700);
+      });
+
+      it(`should list the total and the nested phases in the bridged node PartsList and PowerSource EndpointList`, async () => {
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const root = endpoint;
+        const meters = ['em:0', 'em:1', 'em:2', 'em:3'].map((id) => findChildEndpointById(root, id)?.number);
+        expect(meters).not.toContain(undefined);
+        // Device Library § 2.5.6: a Bridged Node lists all its descendants, not only its direct children
+        expect(endpoint.getAttribute('descriptor', 'partsList')).toEqual(expect.arrayContaining(meters));
+        // Core § 11.7.7.32: the list includes the endpoint of the PowerSource cluster and all the endpoints it powers
+        expect(endpoint.getAttribute(PowerSource.id, 'endpointList')).toEqual(expect.arrayContaining([endpoint.number, ...meters]));
+      });
+
+      it(`should configure the total and the nested phase endpoints in onConfigure`, async () => {
+        if (!device || !endpoint) throw new Error('Missing triphase fixture');
+        const root = endpoint;
+        const meters = [
+          { id: 'em:0', power: 600, energy: 6000 },
+          { id: 'em:1', power: 100, energy: 1000 },
+          { id: 'em:2', power: 200, energy: 2000 },
+          { id: 'em:3', power: 300, energy: 3000 },
+        ].map((meter) => ({ ...meter, child: findChildEndpointById(root, meter.id) }));
+        for (const { id, power, energy } of meters) {
+          device.getComponent(id)?.setValue('act_power', power);
+          device.getComponent(id)?.setValue('total_act_energy', energy);
+        }
+        await flushAsync();
+        // Overwrite what the live updates wrote, so only onConfigure() can restore the values
+        for (const { child } of meters) {
+          await child?.setAttribute(ElectricalPowerMeasurement.id, 'activePower', null);
+          await child?.setAttribute(ElectricalEnergyMeasurement.id, 'cumulativeEnergyImported', null);
+          expect(child?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBeNull();
+        }
+        await shellyPlatform.onConfigure();
+        await flushAsync();
+        for (const { child, power, energy } of meters) {
+          expect(child?.getAttribute(ElectricalPowerMeasurement.id, 'activePower')).toBe(power * 1000);
+          expect(child?.getAttribute(ElectricalEnergyMeasurement.id, 'cumulativeEnergyImported')).toEqual(expect.objectContaining({ energy: energy * 1000 }));
+        }
+      });
+    }
+
+    if (shellyId.id === 'shellybulbduo-3494546BA551') {
+      it('should report the reciprocal color temperature for a Gen 1 light', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 light fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        if (!light) throw new Error('Missing Gen 1 light endpoint');
+
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMinMireds')).toBe(154);
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds')).toBe(370);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 5000);
+        await flushAsync();
+        expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(200);
+
+        const component = device.getComponent('light:0');
+        if (!component) throw new Error('Missing Gen 1 light component');
+        component.setValue('temp', 4000);
+        await shellyPlatform.onConfigure();
+        expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
+      });
+
+      it.each([
+        { minMireds: undefined, maxMireds: 370 },
+        { minMireds: 154, maxMireds: undefined },
+      ])('should skip a Kelvin report with missing Matter bounds ($minMireds, $maxMireds)', async ({ minMireds, maxMireds }) => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 light fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        if (!light) throw new Error('Missing Gen 1 light endpoint');
+
+        const getAttribute = vi.spyOn(light, 'getAttribute').mockReturnValueOnce(minMireds).mockReturnValueOnce(maxMireds);
+        const setCluster = vi.spyOn(light, 'setCluster');
+        try {
+          await updateShellyColorTemperature(light, 5000, device);
+          expect(setCluster).not.toHaveBeenCalled();
+        } finally {
+          getAttribute.mockRestore();
+          setCluster.mockRestore();
+        }
+      });
+
+      it('should skip a Kelvin report on an endpoint without Color Control', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 light fixture');
+        const setCluster = vi.spyOn(endpoint, 'setCluster');
+        try {
+          await updateShellyColorTemperature(endpoint, 5000, device);
+          expect(setCluster).not.toHaveBeenCalled();
+        } finally {
+          setCluster.mockRestore();
+        }
+      });
+
+      it(`should keep the exact level when the brightness is the echo of the level and update it when the brightness changes`, async () => {
+        expect(device).not.toBeUndefined();
+        if (!device) return;
+        expect(endpoint).not.toBeUndefined();
+        if (!endpoint) return;
+        const light = endpoint.getChildEndpointById('light:0');
+        expect(light).not.toBeUndefined();
+        if (!light) return;
+
+        // Echo of Level(1) sent for level 1: shellyToMatter(1) would be 3
+        await light.setAttribute(LevelControl, 'currentLevel', 1);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'brightness', 1);
+        await flushAsync();
+        expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(1);
+
+        // Echo of Level(79) sent for level 200: shellyToMatter(79) would be 201
+        await light.setAttribute(LevelControl, 'currentLevel', 200);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'brightness', 79);
+        await flushAsync();
+        expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(200);
+
+        // A brightness changed on the device updates the level
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'brightness', 50);
+        await flushAsync();
+        expect(light.getAttribute(LevelControl, 'currentLevel')).toBe(127);
+      });
+    }
+
     if (shellyId.id === 'shelly1pmg4-A085E3BD0544') {
       it(`should trigger a latching Press event for shelly1pmg4`, async () => {
         expect(device).not.toBeUndefined();
@@ -351,8 +501,8 @@ describe('ShellyPlatform', () => {
         if (!endpoint) return;
         expect(device.getComponent('smoke')).not.toBeUndefined();
         expect(endpoint.getChildEndpointByOriginalId('smoke')).not.toBeUndefined();
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'alarm', false);
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'alarm', true);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'smoke', false);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'smoke', 'smoke', true);
 
         // The smoke child PowerSource starts from the device battery and follows the bridged node PowerSource
         const smoke = endpoint.getChildEndpointByOriginalId('smoke');
@@ -402,9 +552,19 @@ describe('ShellyPlatform', () => {
         expect(device.getComponent('vibration')?.hasProperty('vibration')).toBeTruthy();
         expect(device.getComponent('lux')).not.toBeUndefined();
         expect(endpoint.getChildEndpointByOriginalId('vibration')).not.toBeUndefined();
-        expect(endpoint.getChildEndpointByOriginalId('lux')).not.toBeUndefined();
+        const lux = endpoint.getChildEndpointByOriginalId('lux');
+        expect(lux).toBeDefined();
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'vibration', 'vibration', true);
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'lux', 'lux', 10);
+        for (const [value, expected] of [
+          [0, 0],
+          [0.5, 0],
+          [1, 1],
+          [4000000, 0xfffe],
+        ]) {
+          shellyUpdateHandler(shellyPlatform, endpoint, device, 'lux', 'value', value);
+          await flushAsync(3, 10, 0);
+          expect(lux?.getAttribute(IlluminanceMeasurement.id, 'measuredValue')).toBe(expected);
+        }
       });
     }
 
@@ -492,6 +652,53 @@ describe('ShellyPlatform', () => {
     }
 
     if (shellyId.id === 'shellycolorbulb-485519EE12A7') {
+      it('should keep hue and saturation mode when configuring a Gen 1 bulb in its color profile', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 color bulb fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        if (!light) throw new Error('Missing Gen 1 color bulb endpoint');
+
+        expect(device.getComponent('light:0')?.getProperty('temp')?.value).toBe(6465);
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMinMireds')).toBe(154);
+        expect(light.getAttribute(ColorControl, 'colorTempPhysicalMaxMireds')).toBe(333);
+        // Set the profile explicitly because this fixture supplies the mode in its status payload.
+        const originalProfile = device.profile;
+        device.profile = 'color';
+        try {
+          // White has no hue: onConfigure() sets the saturation to 0 and keeps the stored hue
+          const component = device.getComponent('light:0');
+          component?.setValue('red', 255);
+          component?.setValue('green', 255);
+          component?.setValue('blue', 255);
+          await light.setAttribute(ColorControl, 'currentHue', 100);
+          await shellyPlatform.onConfigure();
+          expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+          expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(333);
+          expect(light.getAttribute(ColorControl, 'currentHue')).toBe(100);
+          expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(0);
+          // A saturated color sets the hue again
+          component?.setValue('green', 0);
+          component?.setValue('blue', 0);
+          await shellyPlatform.onConfigure();
+          expect(light.getAttribute(ColorControl, 'currentHue')).toBe(0);
+          expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(254);
+
+          // A temp update in the color profile is not reported, as in onConfigure()
+          shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 4000);
+          await flushAsync();
+          expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+          expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(333);
+
+          // Outside the color profile the temp update switches to color temperature mode
+          device.profile = 'white';
+          shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'temp', 4000);
+          await flushAsync();
+          expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.ColorTemperatureMireds);
+          expect(light.getAttribute(ColorControl, 'colorTemperatureMireds')).toBe(250);
+        } finally {
+          device.profile = originalProfile;
+        }
+      });
+
       it(`should update light for shellycolorbulb`, async () => {
         expect(device).not.toBeUndefined();
         if (!device) return;
@@ -505,20 +712,31 @@ describe('ShellyPlatform', () => {
         shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 128);
         await flushAsync(undefined, undefined, 50);
       });
-    }
 
-    if (shellyId.id === 'shellyprorgbwwpm-2CBCBBA78F00') {
-      it(`should fall back to the default color temperature range when ct_range is invalid`, async () => {
-        expect(device).not.toBeUndefined();
-        if (!device) return;
-        expect(endpoint).not.toBeUndefined();
-        if (!endpoint) return;
-        const cct = device.getComponent('cct:0');
-        expect(cct).not.toBeUndefined();
-        if (!cct) return;
-        expect(cct.getProperty('ct_range')).not.toBeUndefined();
-        cct.setValue('ct_range', undefined);
-        shellyUpdateHandler(shellyPlatform, endpoint, device, 'cct:0', 'ct', 4000);
+      it('should keep the hue when a Gen 1 color update has saturation 0', async () => {
+        if (!device || !endpoint) throw new Error('Missing Gen 1 color bulb fixture');
+        const light = endpoint.getChildEndpointById('light:0');
+        const component = device.getComponent('light:0');
+        if (!light || !component) throw new Error('Missing Gen 1 color bulb endpoint');
+        device.colorUpdateTimeoutMs = 10; // Set shorter color update timeout for testing
+        await light.setAttribute(ColorControl, 'currentHue', 100);
+        await light.setAttribute(ColorControl, 'currentSaturation', 100);
+        await light.setAttribute(ColorControl, 'colorMode', ColorControl.ColorMode.CurrentXAndCurrentY);
+        await light.setAttribute(ColorControl, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentXAndCurrentY);
+        // White and gray have no hue: the saturation goes to 0 and the hue stays 100
+        component.setValue('red', 255);
+        component.setValue('green', 255);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 255);
+        await vi.waitFor(() => expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(0));
+        expect(light.getAttribute(ColorControl, 'currentHue')).toBe(100);
+        // The color update sets ColorMode and EnhancedColorMode to hue and saturation
+        await vi.waitFor(() => expect(light.getAttribute(ColorControl, 'enhancedColorMode')).toBe(ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation));
+        expect(light.getAttribute(ColorControl, 'colorMode')).toBe(ColorControl.ColorMode.CurrentHueAndCurrentSaturation);
+        // A saturated color sets the hue again
+        component.setValue('green', 0);
+        shellyUpdateHandler(shellyPlatform, endpoint, device, 'light:0', 'blue', 0);
+        await vi.waitFor(() => expect(light.getAttribute(ColorControl, 'currentSaturation')).toBe(254));
+        expect(light.getAttribute(ColorControl, 'currentHue')).toBe(0);
       });
     }
 

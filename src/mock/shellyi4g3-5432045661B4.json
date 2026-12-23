@@ -3,19 +3,19 @@
     "name": "i4 Gen3",
     "id": "shellyi4g3-5432045661b4",
     "mac": "5432045661B4",
-    "slot": 0,
+    "slot": 1,
     "model": "S3SN-0024X",
     "gen": 3,
-    "fw_id": "20260311-095856/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150244/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "I4G3",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -81,10 +81,12 @@
       "device": {
         "name": "i4 Gen3",
         "mac": "5432045661B4",
-        "fw_id": "20260311-095856/1.7.5-g9979d16",
+        "fw_id": "20261109-150244/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
-        "addon_type": null
+        "addon_type": null,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -96,11 +98,16 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-33"
+      },
       "rpc_udp": {
         "dst_addr": null,
         "listen_port": null
@@ -108,7 +115,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 26
+      "cfg_rev": 33
     },
     "wifi": {
       "ap": {
@@ -151,10 +158,11 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "54:32:04:56:61:b6,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": true
     },
@@ -181,34 +189,35 @@
     "sys": {
       "mac": "5432045661B4",
       "restart_required": false,
-      "time": "13:03",
-      "unixtime": 1779361423,
-      "last_sync_ts": 1779360144,
-      "uptime": 3732788,
-      "ram_size": 266364,
-      "ram_free": 137644,
-      "ram_min_free": 104932,
-      "fs_size": 1048576,
-      "fs_free": 606208,
-      "cfg_rev": 26,
+      "time": "13:37",
+      "unixtime": 1795955860,
+      "last_sync_ts": 1795955401,
+      "uptime": 1201644,
+      "ram_size": 279672,
+      "ram_free": 108196,
+      "ram_min_free": 79044,
+      "fs_size": 917504,
+      "fs_free": 450560,
+      "cfg_rev": 33,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "btrelay_rev": 1,
+      "available_updates": {},
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.59",
+      "sta_ip": "192.168.68.85",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -62,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -52,
       "sta_ip6": ["fe80::5632:4ff:fe56:61b4", "fd78:cbf8:4939:46e2:5632:4ff:fe56:61b4"]
     },
     "ws": {
@@ -216,7 +225,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 26,
+  "cfg_rev": 33,
   "offset": 0,
   "total": 0
 }

@@ -1,21 +1,21 @@
 {
   "shelly": {
-    "name": "Breaker box PRO-EM50 I",
+    "name": "Storage room Breaker I",
     "id": "shellyproem50-a0dd6ca09158",
     "mac": "A0DD6CA09158",
-    "slot": 1,
+    "slot": 0,
     "model": "SPEM-002CEBEU50",
     "gen": 2,
-    "fw_id": "20260311-095857/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150510/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "ProEM",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -27,15 +27,25 @@
     },
     "em1:0": {
       "id": 0,
-      "name": "Main",
+      "name": "Main breaker",
       "reverse": false,
-      "ct_type": "50A"
+      "ct_type": "50A",
+      "alarms": {
+        "voltage": [null, null],
+        "current": [null, null],
+        "power": [null, null]
+      }
     },
     "em1:1": {
       "id": 1,
       "name": null,
       "reverse": false,
-      "ct_type": "50A"
+      "ct_type": "50A",
+      "alarms": {
+        "voltage": [null, null],
+        "current": [null, null],
+        "power": [null, null]
+      }
     },
     "em1data:0": {},
     "em1data:1": {},
@@ -47,6 +57,22 @@
       "netmask": null,
       "gw": null,
       "nameserver": null
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:1": {
+      "id": 1,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "modbus": {
       "enable": true
@@ -67,21 +93,28 @@
     "switch:0": {
       "id": 0,
       "name": null,
-      "initial_state": "off",
+      "initial_state": "restore_last",
       "auto_on": false,
       "auto_on_delay": 60,
       "auto_off": false,
-      "auto_off_delay": 60
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "counts": {
+        "enable": true
+      }
     },
     "sys": {
       "device": {
-        "name": "Breaker box PRO-EM50 I",
+        "name": "Storage room Breaker I",
         "mac": "A0DD6CA09158",
-        "fw_id": "20260311-095857/1.7.5-g9979d16",
+        "fw_id": "20261109-150510/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
         "addon_type": null,
-        "sys_btn_toggle": true
+        "sys_btn_toggle": true,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -93,19 +126,24 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-39"
+      },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.100:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 34
+      "cfg_rev": 49
     },
     "wifi": {
       "ap": {
@@ -148,26 +186,27 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "a0:dd:6c:a0:91:5a,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": false
     },
     "em1:0": {
       "id": 0,
-      "voltage": 232.9,
-      "current": 1.904,
-      "act_power": 231.9,
-      "aprt_power": 444.5,
-      "pf": 0.68,
+      "voltage": 234.6,
+      "current": 5.643,
+      "act_power": 1216.6,
+      "aprt_power": 1326.5,
+      "pf": 0.92,
       "freq": 50,
       "calibration": "factory"
     },
     "em1:1": {
       "id": 1,
-      "voltage": 233,
+      "voltage": 234.6,
       "current": 0,
       "act_power": 0,
       "aprt_power": 4.7,
@@ -177,7 +216,7 @@
     },
     "em1data:0": {
       "id": 0,
-      "total_act_energy": 8797809.13,
+      "total_act_energy": 12473678.09,
       "total_act_ret_energy": 0
     },
     "em1data:1": {
@@ -189,6 +228,12 @@
       "ip": null,
       "ip6": null
     },
+    "infino:0": {
+      "id": 0
+    },
+    "infino:1": {
+      "id": 1
+    },
     "modbus": {},
     "mqtt": {
       "connected": false
@@ -196,43 +241,55 @@
     "switch:0": {
       "id": 0,
       "source": "init",
-      "output": false,
+      "tag": null,
+      "output": true,
       "temperature": {
-        "tC": 42.5,
-        "tF": 108.4
+        "tC": 43.5,
+        "tF": 110.3
       }
     },
     "sys": {
       "mac": "A0DD6CA09158",
       "restart_required": false,
-      "time": "13:17",
-      "unixtime": 1779362274,
-      "last_sync_ts": 1779361395,
-      "uptime": 3631208,
-      "ram_size": 246764,
-      "ram_free": 117052,
-      "ram_min_free": 76160,
+      "time": "13:35",
+      "unixtime": 1795955729,
+      "last_sync_ts": 1795954144,
+      "uptime": 1494769,
+      "ram_size": 264304,
+      "ram_free": 96884,
+      "ram_min_free": 43080,
       "fs_size": 524288,
-      "fs_free": 200704,
-      "cfg_rev": 34,
+      "fs_free": 90112,
+      "cfg_rev": 49,
       "kvs_rev": 0,
-      "schedule_rev": 1,
+      "schedule_rev": 2,
       "webhook_rev": 0,
       "btrelay_rev": 10,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta2"
+      "available_updates": {},
+      "alt": {
+        "ProEMProAddon": {
+          "name": "Shelly Pro EM",
+          "desc": "Pro EM with Pro Sensor Addon",
+          "stable": {
+            "version": "2.2.0",
+            "build_id": "20261109-150511/2.2.0-g7968dca"
+          }
         }
       },
       "reset_reason": 3,
-      "utc_offset": 7200
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.70.24",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -62,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -64,
       "sta_ip6": ["fe80::a2dd:6cff:fea0:9158", "fd78:cbf8:4939:46e2:a2dd:6cff:fea0:9158"]
     },
     "ws": {
@@ -240,7 +297,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 34,
+  "cfg_rev": 49,
   "offset": 0,
   "total": 0
 }

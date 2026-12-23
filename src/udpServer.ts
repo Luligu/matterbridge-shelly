@@ -23,90 +23,43 @@
 
 import crypto from 'node:crypto';
 import EventEmitter from 'node:events';
-import { fileURLToPath } from 'node:url';
-import { inspect } from 'node:util';
 
 import { Unicast } from 'matterbridge/dgram';
-import { AnsiLogger, CYAN, debugStringify, LogLevel, nf, TimestampFormat } from 'matterbridge/logger';
+import { AnsiLogger, debugStringify, LogLevel, TimestampFormat } from 'matterbridge/logger';
 import { getErrorMessage } from 'matterbridge/utils';
 
-import { type AuthParams, createDigestShellyAuth } from './auth.js';
-import type { ShellyData } from './shellyTypes.js';
+import { createDigestShellyAuth } from './auth.js';
+import type { Shelly } from './shelly.js';
+import { shellyFetch } from './shellyFetch.js';
 import { normalizeId } from './shellyUtils.js';
+import {
+  type PendingRequest,
+  UDP_RPC_PORT,
+  type UdpAuthChallenge,
+  type UdpMessage,
+  type UdpRequestFrame,
+  type UdpRpcConfig,
+  type UdpServerEvents,
+  type UdpSetConfigResult,
+  type UdpSetRpcConfig,
+} from './udpTypes.js';
 
-/** RPC notification, response, or error frame received from a Shelly device over UDP. */
-interface UdpMessage {
-  /** Request ID present on RPC responses and errors. */
-  id?: number;
-  /** Shelly device ID that sent the frame. */
-  src: string;
-  /** Destination identifier or wildcard. */
-  dst: string;
-  /** Notification method, such as `NotifyStatus` or `NotifyEvent`. */
-  method?: string;
-  /** Notification parameters. */
-  params?: ShellyData;
-  /** Successful RPC response payload. */
-  result?: ShellyData;
-  /** Failed RPC response payload. */
-  error?: {
-    /** Shelly RPC error code. */
-    code: number;
-    /** Human-readable error or serialized authentication challenge. */
-    message: string;
-  };
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** RPC request frame sent to a Shelly device over UDP. */
-export interface UdpRequestFrame {
-  /** Request ID assigned by the server when omitted. */
-  id?: number;
-  /** Source identifier used to address the response. */
-  src: string;
-  /** Shelly RPC method to invoke. */
-  method: string;
-  /** Parameters passed to the RPC method. */
-  params: ShellyData;
-  /** Digest authentication data included after an authentication challenge. */
-  auth?: AuthParams;
+function isUdpRpcConfig(value: unknown): value is UdpRpcConfig {
+  return (
+    isRecord(value) &&
+    'dst_addr' in value &&
+    (value.dst_addr === null || typeof value.dst_addr === 'string') &&
+    'listen_port' in value &&
+    (value.listen_port === null || typeof value.listen_port === 'number')
+  );
 }
 
-/** Digest authentication challenge returned by a password-protected Shelly device. */
-interface UdpAuthChallenge {
-  /** Server-generated nonce. */
-  nonce: number | string;
-  /** Authentication realm, normally the Shelly device ID. */
-  realm: string;
-  /** Optional nonce count used by legacy firmware. */
-  nc?: number;
-}
-
-/** RPC request retained while awaiting a response or authentication challenge. */
-interface PendingRequest {
-  /** Original RPC request frame. */
-  request: UdpRequestFrame;
-  /** Destination IPv4 address. */
-  address: string;
-  /** Destination UDP port. */
-  port: number;
-  /** Optional password used to answer an authentication challenge. */
-  password?: string;
-}
-
-/** Events emitted by the UDP RPC server. */
-interface UdpServerEvents {
-  /** Emitted when the UDP listener is ready. */
-  started: [];
-  /** Emitted when the UDP server is stopped. */
-  stopped: [];
-  /** Emitted when the UDP listener encounters an error. */
-  error: [Error];
-  /** Emitted for a successful client-initiated RPC response. */
-  udpresponse: [shellyId: string, result: ShellyData];
-  /** Emitted for `NotifyStatus` and `NotifyFullStatus` notifications. */
-  udpupdate: [shellyId: string, params: ShellyData];
-  /** Emitted for `NotifyEvent` notifications. */
-  udpevent: [shellyId: string, params: ShellyData];
+function isUdpSetConfigResult(value: unknown): value is UdpSetConfigResult {
+  return isRecord(value) && 'restart_required' in value && typeof value.restart_required === 'boolean';
 }
 
 /**
@@ -174,7 +127,7 @@ export class UdpServer extends EventEmitter<UdpServerEvents> {
    * @param {string} [password] - The password used to authenticate RPC requests.
    * @param {LogLevel} logLevel - The log level for the logger. Defaults to LogLevel.INFO.
    */
-  constructor(port: number = 8585, password?: string, logLevel: LogLevel = LogLevel.INFO) {
+  constructor(port: number = UDP_RPC_PORT, password?: string, logLevel: LogLevel = LogLevel.INFO) {
     super();
     this.port = port;
     this.password = password;
@@ -309,31 +262,34 @@ export class UdpServer extends EventEmitter<UdpServerEvents> {
     this.log.info(`Stopped UDP RPC server for shelly devices`);
     this.emit('stopped');
   }
-}
 
-/* v8 ignore start */
-// Run with: node dist/udpServer.js
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const udpServer = new UdpServer(8585, 'tango', LogLevel.DEBUG);
-  udpServer.setFilter(['shelly2pmg4-98a316721128']);
-  udpServer.on('udpupdate', (shellyId, params) => {
-    udpServer.log.info(`Received UDP RPC update from ${CYAN}${shellyId}${nf}:\n${inspect(params, { colors: true, depth: 10 })}`);
-  });
-  udpServer.on('udpevent', (shellyId, params) => {
-    udpServer.log.info(`Received UDP RPC event from ${CYAN}${shellyId}${nf}:\n${inspect(params, { colors: true, depth: 10 })}`);
-  });
-  udpServer.on('udpresponse', (shellyId, result) => {
-    udpServer.log.info(`Received UDP RPC response from ${CYAN}${shellyId}${nf}:\n${inspect(result, { colors: true, depth: 10 })}`);
-  });
-  udpServer.start();
+  /**
+   * Fetches the `Sys.rpc_udp` configuration via `Sys.GetConfig`.
+   *
+   * @param {Shelly} shelly - The Shelly manager instance.
+   * @param {string} host - The device IP address or hostname.
+   * @param {number} [port] - The device HTTP port (default: 80).
+   * @returns {Promise<UdpRpcConfig | null>} The `rpc_udp` configuration, or null on error.
+   */
+  async GetConfig(shelly: Shelly, host: string, port = 80): Promise<UdpRpcConfig | null> {
+    const result = await shellyFetch(shelly, this.log, host, port, 'Sys.GetConfig');
+    if (isRecord(result) && 'rpc_udp' in result && isUdpRpcConfig(result.rpc_udp)) {
+      return result.rpc_udp;
+    }
+    return null;
+  }
 
-  setTimeout(() => {
-    // Send Shelly.GetStatus to 192.168.68.56:8585
-    const shellyGetStatus: UdpRequestFrame = {
-      src: 'Matterbridge',
-      method: 'Shelly.GetStatus',
-      params: {},
-    };
-    udpServer.sendRpc(shellyGetStatus, '192.168.68.56', 8585);
-  }, 5000);
+  /**
+   * Updates the `Sys.rpc_udp` configuration via `Sys.SetConfig`.
+   *
+   * @param {Shelly} shelly - The Shelly manager instance.
+   * @param {string} host - The device IP address or hostname.
+   * @param {number} [port] - The device HTTP port (default: 80).
+   * @param {UdpSetRpcConfig} config - The partial `rpc_udp` configuration to apply.
+   * @returns {Promise<UdpSetConfigResult | null>} Whether a restart is required, or null on error.
+   */
+  async SetConfig(shelly: Shelly, host: string, port = 80, config: UdpSetRpcConfig): Promise<UdpSetConfigResult | null> {
+    const result = await shellyFetch(shelly, this.log, host, port, 'Sys.SetConfig', { config: { rpc_udp: config } });
+    return isUdpSetConfigResult(result) ? result : null;
+  }
 }

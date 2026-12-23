@@ -190,6 +190,7 @@ export class WsServer extends EventEmitter<WsServerEvent> {
       this._isListening = false;
     });
 
+    // Handle HTTP server errors
     this.httpServer.on('error', (error: Error) => {
       this.log.error(`HttpServer error: ${error instanceof Error ? error.message : error}`);
       this.emit('error', error);

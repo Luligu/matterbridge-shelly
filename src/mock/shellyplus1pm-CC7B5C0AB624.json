@@ -3,11 +3,11 @@
     "name": "1PM Plus II",
     "id": "shellyplus1pm-cc7b5c0ab624",
     "mac": "CC7B5C0AB624",
-    "slot": 1,
+    "slot": 0,
     "model": "SNSW-001P16EU",
     "gen": 2,
-    "fw_id": "20260311-095847/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143025/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "Plus1PM",
     "auth_en": false,
     "auth_domain": null,
@@ -15,7 +15,7 @@
   },
   "settings": {
     "ble": {
-      "enable": false,
+      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -64,7 +64,7 @@
       "device": {
         "name": "1PM Plus II",
         "mac": "CC7B5C0AB624",
-        "fw_id": "20260311-095847/1.7.5-g9979d16",
+        "fw_id": "20261026-143025/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false,
         "addon_type": null
@@ -91,7 +91,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 28
+      "cfg_rev": 30
     },
     "wifi": {
       "ap": {
@@ -150,52 +150,52 @@
       "source": "init",
       "output": false,
       "apower": 0,
-      "voltage": 232,
+      "voltage": 233.4,
       "current": 0,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361500
+        "minute_ts": 1795955940
       },
       "temperature": {
-        "tC": 59,
-        "tF": 138.1
+        "tC": 53.9,
+        "tF": 129
       }
     },
     "sys": {
       "mac": "CC7B5C0AB624",
       "restart_required": false,
-      "time": "13:05",
-      "unixtime": 1779361553,
-      "last_sync_ts": 1779360889,
-      "uptime": 4643847,
-      "ram_size": 250608,
-      "ram_free": 127724,
-      "ram_min_free": 105516,
+      "time": "13:39",
+      "unixtime": 1795955969,
+      "last_sync_ts": 1795955567,
+      "uptime": 1201769,
+      "ram_size": 265060,
+      "ram_free": 106560,
+      "ram_min_free": 70128,
       "fs_size": 393216,
       "fs_free": 126976,
-      "cfg_rev": 28,
+      "cfg_rev": 30,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 3,
       "available_updates": {},
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.56",
+      "sta_ip": "192.168.68.95",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -60
+      "rssi": -55
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 28,
+  "cfg_rev": 30,
   "offset": 0,
   "total": 0
 }

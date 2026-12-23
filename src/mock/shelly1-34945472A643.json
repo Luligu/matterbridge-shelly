@@ -58,7 +58,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683"
+      "peer": ""
     },
     "sntp": {
       "server": "time.google.com",
@@ -91,8 +91,8 @@
     "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "14:44",
-    "unixtime": 1741441485,
+    "time": "13:16",
+    "unixtime": 1795954603,
     "debug_enable": false,
     "allow_cross_origin": false,
     "ext_switch_enable": false,
@@ -157,8 +157,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.240",
-      "rssi": -52
+      "ip": "192.168.70.6",
+      "rssi": -61
     },
     "cloud": {
       "enabled": true,
@@ -167,9 +167,9 @@
     "mqtt": {
       "connected": false
     },
-    "time": "14:44",
-    "unixtime": 1741441486,
-    "serial": 8,
+    "time": "13:16",
+    "unixtime": 1795954603,
+    "serial": 43,
     "has_update": false,
     "mac": "34945472A643",
     "cfg_changed_cnt": 0,
@@ -210,10 +210,10 @@
       "beta_version": "20231107-162940/v1.14.1-rc1-g0617c15"
     },
     "ram_total": 51688,
-    "ram_free": 39720,
+    "ram_free": 39812,
     "fs_size": 233681,
-    "fs_free": 150851,
-    "uptime": 788180
+    "fs_free": 151102,
+    "uptime": 1200334
   },
   "components": [],
   "cfg_rev": 0,

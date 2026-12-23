@@ -57,7 +57,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.1.249"
+      "data": "192.168.68.62"
     },
     {
       "name": "shellyem3-485519D732F4.local",

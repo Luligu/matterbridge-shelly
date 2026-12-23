@@ -11,8 +11,12 @@ import { createSocket, type Socket } from 'node:dgram';
 import { LogLevel } from 'matterbridge/logger';
 import { setupTest } from 'matterbridge/test-utils/vitest';
 
-import type { UdpRequestFrame } from '../src/udpServer.js';
+import type { Shelly } from '../src/shelly.js';
+import { shellyFetch } from '../src/shellyFetch.js';
 import { UdpServer } from '../src/udpServer.js';
+import type { UdpRequestFrame } from '../src/udpTypes.js';
+
+vi.mock('../src/shellyFetch.js', { spy: true });
 
 await setupTest(NAME, false);
 
@@ -254,5 +258,41 @@ describe('UdpServer', () => {
     expect(update).not.toHaveBeenCalled();
     expect(errorListener).toHaveBeenCalledWith(expect.objectContaining({ message: 'socket failed' }));
     expect(server.isListening).toBeFalsy();
+  });
+
+  test('should invoke typed Sys.rpc_udp GetConfig and SetConfig via shellyFetch', async () => {
+    const server = new UdpServer(0);
+    const shelly = {} as Shelly;
+    const fetchSpy = vi.mocked(shellyFetch);
+    try {
+      const rpcUdp = { dst_addr: '192.168.69.100:8585', listen_port: 8585 };
+      fetchSpy.mockResolvedValueOnce({ rpc_udp: rpcUdp });
+      expect(await server.GetConfig(shelly, '192.168.70.3')).toEqual(rpcUdp);
+      expect(fetchSpy).toHaveBeenLastCalledWith(shelly, server.log, '192.168.70.3', 80, 'Sys.GetConfig');
+
+      fetchSpy.mockResolvedValueOnce({ rpc_udp: { dst_addr: null, listen_port: null } });
+      expect(await server.GetConfig(shelly, '192.168.70.3', 443)).toEqual({ dst_addr: null, listen_port: null });
+      expect(fetchSpy).toHaveBeenLastCalledWith(shelly, server.log, '192.168.70.3', 443, 'Sys.GetConfig');
+
+      fetchSpy.mockResolvedValueOnce({ rpc_udp: { dst_addr: 123, listen_port: 8585 } });
+      expect(await server.GetConfig(shelly, '192.168.70.3')).toBeNull();
+      fetchSpy.mockResolvedValueOnce(null);
+      expect(await server.GetConfig(shelly, '192.168.70.3')).toBeNull();
+
+      fetchSpy.mockResolvedValueOnce({ restart_required: true });
+      expect(await server.SetConfig(shelly, '192.168.70.3', undefined, rpcUdp)).toEqual({ restart_required: true });
+      expect(fetchSpy).toHaveBeenLastCalledWith(shelly, server.log, '192.168.70.3', 80, 'Sys.SetConfig', { config: { rpc_udp: rpcUdp } });
+
+      fetchSpy.mockResolvedValueOnce({ restart_required: false });
+      expect(await server.SetConfig(shelly, '192.168.70.3', 443, { dst_addr: null, listen_port: null })).toEqual({ restart_required: false });
+      expect(fetchSpy).toHaveBeenLastCalledWith(shelly, server.log, '192.168.70.3', 443, 'Sys.SetConfig', {
+        config: { rpc_udp: { dst_addr: null, listen_port: null } },
+      });
+
+      fetchSpy.mockResolvedValueOnce({ bad: true });
+      expect(await server.SetConfig(shelly, '192.168.70.3', 80, {})).toBeNull();
+    } finally {
+      fetchSpy.mockReset();
+    }
   });
 });

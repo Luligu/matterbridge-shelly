@@ -6,17 +6,17 @@
     "slot": 1,
     "model": "SPSW-202PE16EU",
     "gen": 2,
-    "fw_id": "20260311-095848/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150428/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "Pro2PM",
     "auth_en": false,
     "auth_domain": null,
     "profile": "switch",
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -34,6 +34,22 @@
       "netmask": null,
       "gw": null,
       "nameserver": null
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
+    },
+    "infino:1": {
+      "id": 1,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "input:0": {
       "id": 0,
@@ -79,12 +95,18 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "switch:1": {
       "id": 1,
@@ -96,22 +118,31 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "sys": {
       "device": {
         "name": "2PM Pro",
         "mac": "EC62608C9C00",
-        "fw_id": "20260311-095848/1.7.5-g9979d16",
+        "fw_id": "20261109-150428/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
         "profile": "switch",
-        "sys_btn_toggle": true
+        "addon_type": null,
+        "sys_btn_toggle": true,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -123,12 +154,16 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
       "ui_data": {
-        "cover": ""
+        "cover": "",
+        "device_revision": "0-43"
       },
       "rpc_udp": {
         "dst_addr": null,
@@ -137,7 +172,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 37
+      "cfg_rev": 43
     },
     "wifi": {
       "ap": {
@@ -180,7 +215,10 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "ec:62:60:8c:9c:02,p",
+      "flags": ["advertising", "scanning"]
+    },
     "bthome": {},
     "cloud": {
       "connected": true
@@ -188,6 +226,12 @@
     "eth": {
       "ip": null,
       "ip6": null
+    },
+    "infino:0": {
+      "id": 0
+    },
+    "infino:1": {
+      "id": 1
     },
     "input:0": {
       "id": 0,
@@ -203,84 +247,113 @@
     },
     "switch:0": {
       "id": 0,
-      "source": "init",
+      "source": "SHC",
+      "tag": null,
       "output": true,
-      "apower": -3.5,
-      "voltage": 233.2,
+      "apower": -3.4,
+      "voltage": 233.7,
       "freq": 50,
-      "current": 0.034,
-      "pf": 0.44,
+      "current": 0.035,
+      "pf": 0.42,
       "aenergy": {
-        "total": 47128.805,
-        "by_minute": [65.951, 66.808, 66.718],
-        "minute_ts": 1779361560
+        "total": 55416.199,
+        "by_minute": [59.272, 59.302, 59.347],
+        "minute_ts": 1795955760
       },
       "ret_aenergy": {
-        "total": 47128.805,
-        "by_minute": [65.951, 66.808, 66.718],
-        "minute_ts": 1779361560
+        "total": 55416.199,
+        "by_minute": [59.272, 59.302, 59.347],
+        "minute_ts": 1795955760
+      },
+      "counts": {
+        "on_time": 2229270,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 49.7,
-        "tF": 121.5
+        "tC": 45,
+        "tF": 113.1
       }
     },
     "switch:1": {
       "id": 1,
-      "source": "init",
+      "source": "SHC",
+      "tag": null,
       "output": true,
       "apower": -3.5,
-      "voltage": 233.3,
+      "voltage": 233.8,
       "freq": 50,
-      "current": 0.035,
-      "pf": 0.43,
+      "current": 0.036,
+      "pf": 0.42,
       "aenergy": {
-        "total": 37823.474,
-        "by_minute": [60.958, 61.033, 61.123],
-        "minute_ts": 1779361560
+        "total": 46110.573,
+        "by_minute": [59.872, 59.797, 59.978],
+        "minute_ts": 1795955760
       },
       "ret_aenergy": {
-        "total": 37823.474,
-        "by_minute": [60.958, 61.033, 61.123],
-        "minute_ts": 1779361560
+        "total": 46110.573,
+        "by_minute": [59.872, 59.797, 59.978],
+        "minute_ts": 1795955760
+      },
+      "counts": {
+        "on_time": 2229270,
+        "on_time_rst_ts": 0,
+        "switch_on": 3,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 52.2,
-        "tF": 126
+        "tC": 47.5,
+        "tF": 117.5
       }
     },
     "sys": {
       "mac": "EC62608C9C00",
       "restart_required": false,
-      "time": "13:06",
-      "unixtime": 1779361604,
-      "last_sync_ts": 1779360808,
-      "uptime": 3629865,
-      "ram_size": 260968,
-      "ram_free": 79000,
-      "ram_min_free": 42616,
-      "fs_size": 524288,
-      "fs_free": 180224,
-      "cfg_rev": 37,
+      "time": "13:36",
+      "unixtime": 1795955809,
+      "last_sync_ts": 1795954538,
+      "uptime": 1201588,
+      "ram_size": 263296,
+      "ram_free": 77052,
+      "ram_min_free": 34304,
+      "fs_size": 917504,
+      "fs_free": 372736,
+      "cfg_rev": 43,
       "kvs_rev": 0,
       "schedule_rev": 3,
       "webhook_rev": 2,
-      "btrelay_rev": 144,
+      "btrelay_rev": 148,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta2"
+      "available_updates": {},
+      "alt": {
+        "Pro2PMProAddon": {
+          "name": "Shelly Pro 2 PM",
+          "desc": "Pro 2 PM with Pro Sensor Addon",
+          "stable": {
+            "version": "2.2.0",
+            "build_id": "20261109-150431/2.2.0-g7968dca"
+          }
         }
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.91",
+      "sta_ip": "192.168.68.82",
       "status": "got ip",
       "ssid": "",
-      "bssid": "20:23:51:59:e7:ac",
+      "channel": 5,
       "rssi": -61,
+      "bssid": "20:23:51:59:e7:ac",
       "sta_ip6": ["fe80::ee62:60ff:fe8c:9c00", "fd78:cbf8:4939:46e2:ee62:60ff:fe8c:9c00"]
     },
     "ws": {
@@ -288,7 +361,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 37,
+  "cfg_rev": 43,
   "offset": 0,
   "total": 0
 }

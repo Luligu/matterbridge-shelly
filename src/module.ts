@@ -3,7 +3,7 @@
  * @description This file contains the class ShellyPlatform.
  * @author Luca Liguori
  * @created 2024-05-01
- * @version 2.1.0
+ * @version 2.1.1
  * @license Apache-2.0
  *
  * Copyright 2024, 2025, 2026 Luca Liguori.
@@ -61,13 +61,14 @@ import {
   waterLeakDetector,
 } from 'matterbridge';
 import { AnsiLogger, CYAN, db, debugStringify, dn, er, GREEN, hk, idn, type LogLevel, nf, nt, rs, TimestampFormat, wr, YELLOW, zb } from 'matterbridge/logger';
-import { type AtLeastOne, CommonNumberTag, PowerSourceTag } from 'matterbridge/matter';
+import { type AtLeastOne, CommonNumberTag, ElectricalMeasurementTag, PowerSourceTag } from 'matterbridge/matter';
 import {
   BooleanState,
   BridgedDeviceBasicInformation,
   ColorControl,
   ElectricalEnergyMeasurement,
   ElectricalPowerMeasurement,
+  Identify,
   IlluminanceMeasurement,
   LevelControl,
   ModeSelect,
@@ -85,21 +86,22 @@ import { type Semtag, VendorId } from 'matterbridge/matter/types';
 import { type NodeStorage, NodeStorageManager } from 'matterbridge/storage';
 import {
   getErrorMessage,
-  hslColorToRgbColor,
   isValidArray,
   isValidBoolean,
   isValidIpv4Address,
   isValidNumber,
   isValidObject,
   isValidString,
+  kelvinToMired,
   kelvinToRGB,
+  luxToMatter,
   miredToKelvin,
-  rgbColorToHslColor,
   waiter,
   xyColorToRgbColor,
 } from 'matterbridge/utils';
 
-import { shellyCoverCommandHandler, shellyIdentifyCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from './commandHandlers.js';
+import { getFinalOnOff, shellyCoverCommandHandler, shellyIdentifyCommandHandler, shellyLightCommandHandler, shellySwitchCommandHandler } from './commandHandlers.js';
+import { getShellyColorTemperatureRange, matterHueSaturationToRgb, rgbToMatterHueSaturation, shellyToMatter } from './helpers.js';
 import type { DiscoveredDevice } from './mdnsScanner.js';
 // Shelly imports
 import { Shelly } from './shelly.js';
@@ -108,7 +110,7 @@ import { ShellyDevice } from './shellyDevice.js';
 import { shellyFetch } from './shellyFetch.js';
 import type { ShellyDataType, ShellyDeviceId, ShellyEvent } from './shellyTypes.js';
 import { normalizeId } from './shellyUtils.js';
-import { shellyUpdateHandler } from './updateHandler.js';
+import { getDescendantEndpoints, shellyUpdateHandler, updateShellyColorTemperature } from './updateHandler.js';
 
 export interface ShellyPlatformConfig extends PlatformConfig {
   username: string;
@@ -182,9 +184,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
     super(matterbridge, log, config);
 
     // Verify that Matterbridge is the correct version
-    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.0')) {
+    if (typeof this.verifyMatterbridgeVersion !== 'function' || !this.verifyMatterbridgeVersion('3.11.8')) {
       throw new Error(
-        `This plugin requires Matterbridge version >= "3.11.0". Please update Matterbridge from ${this.matterbridge.matterbridgeVersion} to the latest version in the frontend.`,
+        `This plugin requires Matterbridge version >= "3.11.8". Please update Matterbridge from ${this.matterbridge.matterbridgeVersion} to the latest version in the frontend.`,
       );
     }
 
@@ -475,8 +477,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             }
             if (blu && sensorName === 'Illuminance' && isValidNumber(value, 0, 10000) && this.validateEntity(bthomeDevice.addr, 'Illuminance')) {
               const child = blu.getChildEndpointById('Illuminance');
-              const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(value), 0xfffe), 0));
-              void child?.setAttribute(IlluminanceMeasurement.id, 'measuredValue', matterLux, blu.log);
+              void child?.setAttribute(IlluminanceMeasurement.id, 'measuredValue', luxToMatter(value), blu.log);
             }
             if (blu && sensorName === 'Motion' && isValidBoolean(value)) {
               const child = blu.getChildEndpointById('Motion');
@@ -647,9 +648,9 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         } else if (devicepowerComponent) {
           if (devicepowerComponent.hasProperty('battery') && isValidObject(devicepowerComponent.getValue('battery'), 2)) {
             powerSourceTagList = [getSemtag(PowerSourceTag.Battery)];
-          } else if (devicepowerComponent.hasProperty('external') && isValidObject(devicepowerComponent.getValue('external'), 1)) {
-            const external = devicepowerComponent.getValue('external') as { present: boolean };
-            if (isValidBoolean(external.present) && external.present) powerSourceTagList = [getSemtag(PowerSourceTag.Grid)];
+          } else {
+            // No battery reported: the device has no power source other than the grid (e.g. shellywalldisplay), regardless of the transient external.present value
+            powerSourceTagList = [getSemtag(PowerSourceTag.Grid)];
           }
         } else {
           powerSourceTagList = [getSemtag(PowerSourceTag.Grid)];
@@ -684,8 +685,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           let level = batteryComponent.hasProperty('level') ? batteryComponent.getValue('level') : undefined;
           level = isValidNumber(level, 0, 100) ? level : undefined;
           let status = PowerSource.BatChargeLevel.Ok;
-          if (level && level < 10) status = PowerSource.BatChargeLevel.Critical;
-          else if (level && level < 20) status = PowerSource.BatChargeLevel.Warning;
+          if (level !== undefined && level < 10) status = PowerSource.BatChargeLevel.Critical;
+          else if (level !== undefined && level < 20) status = PowerSource.BatChargeLevel.Warning;
           let voltage = batteryComponent.hasProperty('voltage') ? batteryComponent.getValue('voltage') : undefined;
           voltage = isValidNumber(voltage, 0, 12) ? Math.round(voltage * 1000) : undefined;
           if (batteryComponent.hasProperty('charging')) {
@@ -700,17 +701,11 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (devicepowerComponent.hasProperty('battery') && isValidObject(devicepowerComponent.getValue('battery'), 2)) {
             const battery = devicepowerComponent.getValue('battery') as { V: number; percent: number };
             if (isValidNumber(battery.V, 0, 12) && isValidNumber(battery.percent, 0, 100)) {
-              mbDevice.createDefaultPowerSourceReplaceableBatteryClusterServer(
-                battery.percent,
-                battery.percent > 20 ? PowerSource.BatChargeLevel.Ok : PowerSource.BatChargeLevel.Critical,
-                battery.V * 1000,
-              );
+              mbDevice.createDefaultPowerSourceReplaceableBatteryClusterServer(battery.percent, this.batteryOf(device).status, battery.V * 1000);
             }
-          } else if (devicepowerComponent.hasProperty('external') && isValidObject(devicepowerComponent.getValue('external'), 1)) {
-            const external = devicepowerComponent.getValue('external') as { present: boolean };
-            if (isValidBoolean(external.present) && external.present) {
-              mbDevice.createDefaultPowerSourceWiredClusterServer();
-            }
+          } else {
+            // No battery reported: the device has no power source other than the grid (e.g. shellywalldisplay), regardless of the transient external.present value
+            mbDevice.createDefaultPowerSourceWiredClusterServer();
           }
           devicepowerComponent.on('update', (component: string, property: string, value: ShellyDataType) => {
             shellyUpdateHandler(this, mbDevice, device, component, property, value, 'PowerSource');
@@ -857,76 +852,203 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (deviceType.code === dimmableLight.code || deviceType.code === colorTemperatureLight.code || deviceType.code === extendedColorLight.code) {
             child.createDefaultLevelControlClusterServer();
           }
-          if (deviceType.code === colorTemperatureLight.code) {
-            child.createCtColorControlClusterServer();
-          }
-          if (deviceType.code === extendedColorLight.code) {
-            child.createDefaultColorControlClusterServer();
+          if (deviceType.code === colorTemperatureLight.code || deviceType.code === extendedColorLight.code) {
+            const range = component.hasProperty('ct') || component.hasProperty('temp') ? getShellyColorTemperatureRange(component) : undefined;
+            const minMireds = range ? kelvinToMired(range[1]) : 147;
+            const maxMireds = range ? kelvinToMired(range[0]) : 500;
+            if (deviceType.code === colorTemperatureLight.code) {
+              child.createCtColorControlClusterServer(maxMireds, minMireds, maxMireds);
+            } else {
+              child.createDefaultColorControlClusterServer(0, 0, 0, 0, maxMireds, minMireds, maxMireds);
+            }
           }
 
           // Add the electrical measurementa cluster on the same endpoint
           this.addElectricalMeasurements(mbDevice, child, device, component);
 
-          // Add command handlers from Matter
-          child.addCommandHandler('identify', ({ request }) => {
+          // Subscribe to the executed OnOff Matter commands: Toggle is covered by the 'on' and 'off' subscriptions, matter.js implements toggle() by delegating to on() or off()
+          child.subscribeCommand(Identify, 'identify', ({ request }) => {
             shellyIdentifyCommandHandler(child, component, request);
           });
-          child.addCommandHandler('on', () => {
+          child.subscribeCommand(OnOff, 'on', () => {
             shellyLightCommandHandler(child, component, 'On');
           });
-          child.addCommandHandler('off', () => {
+          child.subscribeCommand(OnOff, 'off', () => {
             shellyLightCommandHandler(child, component, 'Off');
           });
-          child.addCommandHandler('toggle', () => {
-            shellyLightCommandHandler(child, component, 'Toggle');
-          });
-          child.addCommandHandler('moveToLevel', ({ request }) => {
-            shellyLightCommandHandler(child, component, 'Level', request.level);
-          });
-          child.addCommandHandler('moveToLevelWithOnOff', ({ request }) => {
-            shellyLightCommandHandler(child, component, 'Level', request.level);
-          });
-          child.addCommandHandler('moveToHue', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
-            const saturation = child.getAttribute(ColorControl.id, 'currentSaturation', child.log);
-            const rgb = hslColorToRgbColor((request.hue / 254) * 360, (saturation / 254) * 100, 50);
-            mbDevice.log.debug(`Sending command moveToHue => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
-            if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
-            device.colorCommandTimeout = setTimeout(() => {
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-            }, 500);
-          });
-          child.addCommandHandler('moveToSaturation', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
-            const hue = child.getAttribute(ColorControl.id, 'currentHue', child.log);
-            const rgb = hslColorToRgbColor((hue / 254) * 360, (request.saturation / 254) * 100, 50);
-            mbDevice.log.debug(`Sending command moveToSaturation => ColorRGB(${rgb.r},  ${rgb.g}, ${rgb.b})`);
-            if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
-            device.colorCommandTimeout = setTimeout(() => {
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-            }, 500);
-          });
-          child.addCommandHandler('moveToHueAndSaturation', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, child.log);
-            const rgb = hslColorToRgbColor((request.hue / 254) * 360, (request.saturation / 254) * 100, 50);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-          });
-          child.addCommandHandler('moveToColor', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentXAndCurrentY, child.log);
-            const rgb = xyColorToRgbColor(request.colorX / 65536, request.colorY / 65536);
-            shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
-          });
-          child.addCommandHandler('moveToColorTemperature', ({ request }) => {
-            // child.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, child.log);
-            if (component.hasProperty('temp')) {
-              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, request.colorTemperatureMireds);
-            } else if (component.hasProperty('ct')) {
-              shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, request.colorTemperatureMireds);
-            } else {
-              const rgb = kelvinToRGB(miredToKelvin(request.colorTemperatureMireds));
-              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+
+          // Subscribe to the executed LevelControl Matter commands: moveToLevel, moveToLevelWithOnOff, moveWithOnOff, stepWithOnOff, etc.
+          if (child.hasClusterServer(LevelControl)) {
+            // Matter 1.6.1 Application Cluster § 1.6.4.1.3 and § 1.6.6.9.1: Matterbridge does not emit a moveToLevel that is not executed while off (ExecuteIfOff = 0)
+            // Matter 1.6.1 Application Cluster § 1.6.7.1.1: the Level is clipped to MinLevel and MaxLevel, so the final CurrentLevel is sent
+            child.subscribeCommand(LevelControl, 'moveToLevel', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.4.1.2: the 'with On/Off' variant turns the light on above MinLevel and off at MinLevel.
+            // Matterbridge updates the OnOff attribute without emitting on() or off(), and a Shelly does not change its on/off state with the brightness alone, so On() or Off() is sent with the Level().
+            child.subscribeCommand(LevelControl, 'moveToLevelWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', getFinalOnOff(data), data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.7.2.3 and § 1.6.7.3.4: Matterbridge does not manage the transitions, so CurrentLevel goes at once to MaxLevel or MinLevel (move) or by StepSize (step): the final CurrentLevel is sent
+            child.subscribeCommand(LevelControl, 'moveWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', getFinalOnOff(data), data.attributes.currentLevel);
+            });
+            child.subscribeCommand(LevelControl, 'stepWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', getFinalOnOff(data), data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.4.1.2: move and step do not affect the OnOff attribute, so only the final CurrentLevel is sent. Matterbridge does not emit them when not executed while off (ExecuteIfOff = 0)
+            child.subscribeCommand(LevelControl, 'move', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            child.subscribeCommand(LevelControl, 'step', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            // Matter 1.6.1 Application Cluster § 1.6.7.4.1: stop leaves CurrentLevel at its value, which is already final because Matterbridge does not manage the transitions: the current level is sent again.
+            // Stop and StopWithOnOff are identical: the dependency on On/Off is determined by the command being stopped, so the OnOff state is unchanged and only the level is sent.
+            // Matterbridge does not emit a stop that is not executed while off (ExecuteIfOff = 0). StopWithOnOff always executes (Matter 1.6.1 Application Cluster § 1.6.4.1.3).
+            child.subscribeCommand(LevelControl, 'stop', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+            child.subscribeCommand(LevelControl, 'stopWithOnOff', (data) => {
+              shellyLightCommandHandler(child, component, 'Level', undefined, data.attributes.currentLevel);
+            });
+          }
+
+          // Subscribe to the executed ColorControl Matter commands: the color temperature, hue and saturation and xy commands, and stopMoveStep
+          // A light without the ColorControl cluster would log a cluster not found error for each subscription
+          if (child.hasClusterServer(ColorControl)) {
+            // A color sent now replaces the color of a pending debounced moveToHue or moveToSaturation, which would otherwise overwrite it when its timeout fires
+            const clearPendingColor = (): void => {
+              if (device.colorCommandTimeout) clearTimeout(device.colorCommandTimeout);
+              device.colorCommandTimeout = undefined;
+            };
+            // ColorTemperatureMireds is optional in the cluster typing (ColorTemperature feature): every color light created here has the feature
+            const sendColorTemperature = (colorTemperatureMireds: number | undefined): void => {
+              clearPendingColor();
+              // v8 ignore next - the ColorTemperature feature is always present on the color lights
+              if (colorTemperatureMireds === undefined) return;
+              if (component.hasProperty('temp') || component.hasProperty('ct')) {
+                shellyLightCommandHandler(child, component, 'ColorTemp', undefined, undefined, undefined, colorTemperatureMireds);
+              } else {
+                const rgb = kelvinToRGB(miredToKelvin(colorTemperatureMireds));
+                shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+              }
+            };
+            // Matter 1.6.1 Application Cluster § 3.2.8.14: the ColorTemperatureMireds is clipped to the physical range, so the final ColorTemperatureMireds is sent.
+            // Matterbridge does not emit the color commands that are not executed while off (ExecuteIfOff = 0).
+            child.subscribeCommand(ColorControl, 'moveToColorTemperature', (data) => {
+              sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+            // Matter 1.6.1 Application Cluster § 3.2.8.21 and § 3.2.8.22: Matterbridge does not manage the transitions, so ColorTemperatureMireds goes at once
+            // to the maximum or minimum mireds (move) or by StepSize (step): the final ColorTemperatureMireds is sent.
+            // MoveMode Stop leaves ColorMode unchanged: the current color of the active color mode is sent again.
+            child.subscribeCommand(ColorControl, 'moveColorTemperature', (data) => {
+              if (data.request.moveMode === ColorControl.MoveMode.Stop) sendActiveColor(data.attributes);
+              else sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+            child.subscribeCommand(ColorControl, 'stepColorTemperature', (data) => {
+              sendColorTemperature(data.attributes.colorTemperatureMireds);
+            });
+            // Subscribe to the executed ColorControl hue and saturation Matter commands: moveToHue, moveToSaturation, moveToHueAndSaturation, moveHue, moveSaturation, stepHue and stepSaturation
+            // The color temperature lights have only the ColorTemperature feature: subscribing a missing command would log a command not found error
+            const hasHs = child.hasAttributeServer(ColorControl, 'currentHue');
+            // CurrentHue and CurrentSaturation are optional in the cluster typing (HueSaturation feature): they are always present when hasHs is true
+            const sendColorHs = (currentHue: number | undefined, currentSaturation: number | undefined): void => {
+              clearPendingColor();
+              // v8 ignore next - the HueSaturation feature is checked with hasHs
+              if (currentHue === undefined || currentSaturation === undefined) return;
+              const rgb = matterHueSaturationToRgb(currentHue, currentSaturation);
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+            };
+            // Some controllers (i.e. Apple Home) send moveToHue and moveToSaturation one after the other: the color is sent 500 ms after the last one,
+            // with CurrentHue and CurrentSaturation read when the last command runs (the previous command is already committed).
+            const sendColorHsDebounced = (command: string, currentHue: number | undefined, currentSaturation: number | undefined): void => {
+              mbDevice.log.debug(`Sending command ${command} => Hue:${currentHue} Saturation:${currentSaturation}`);
+              clearPendingColor();
+              device.colorCommandTimeout = setTimeout(() => {
+                sendColorHs(currentHue, currentSaturation);
+              }, 500);
+            };
+            if (hasHs) {
+              // Matter 1.6.1 Application Cluster § 3.2.8.4, § 3.2.8.7 and § 3.2.8.10: Matterbridge does not manage the transitions, so the final CurrentHue and CurrentSaturation are sent.
+              child.subscribeCommand(ColorControl, 'moveToHue', (data) => {
+                sendColorHsDebounced('moveToHue', data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              child.subscribeCommand(ColorControl, 'moveToSaturation', (data) => {
+                sendColorHsDebounced('moveToSaturation', data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              child.subscribeCommand(ColorControl, 'moveToHueAndSaturation', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.8: Matterbridge moves CurrentSaturation at once to 254 (Up) or 0 (Down), the limit the move reaches.
+              // MoveMode Stop leaves ColorMode unchanged: the current color of the active color mode is sent again.
+              child.subscribeCommand(ColorControl, 'moveSaturation', (data) => {
+                if (data.request.moveMode === ColorControl.MoveMode.Stop) sendActiveColor(data.attributes);
+                else sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.5: MoveHue wraps around with no end point, so Matterbridge leaves CurrentHue unchanged:
+              // nothing is sent to the Shelly and a move Up or Down only logs a warning. MoveMode Stop has nothing to stop.
+              child.subscribeCommand(ColorControl, 'moveHue', (data) => {
+                if (data.request.moveMode === ColorControl.MoveMode.Stop) return;
+                mbDevice.log.warn(`Command moveHue is not supported: the hue moves continuously with no end point, so the color of ${component.id} is not changed`);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.6 and § 3.2.8.9: a step applies StepSize at once: the final CurrentHue and CurrentSaturation are sent.
+              child.subscribeCommand(ColorControl, 'stepHue', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
+              child.subscribeCommand(ColorControl, 'stepSaturation', (data) => {
+                sendColorHs(data.attributes.currentHue, data.attributes.currentSaturation);
+              });
             }
-          });
+
+            // Subscribe to the executed ColorControl xy Matter commands: moveToColor, moveColor and stepColor
+            // The Shelly color update (rgb or red, green and blue) sets the hue and saturation mode again, since most controllers (i.e. Apple Home) do not support xy:
+            // a following stepColor or moveColor starts from CurrentX and CurrentY converted from the hue and saturation, so the result can drift from the expected xy value.
+            const hasXy = child.hasAttributeServer(ColorControl, 'currentX');
+            // CurrentX and CurrentY are optional in the cluster typing (Xy feature): they are always present when hasXy is true
+            const sendColorXy = (currentX: number | undefined, currentY: number | undefined): void => {
+              clearPendingColor();
+              // v8 ignore next - the Xy feature is checked with hasXy
+              if (currentX === undefined || currentY === undefined) return;
+              const rgb = xyColorToRgbColor(currentX / 65536, currentY / 65536);
+              shellyLightCommandHandler(child, component, 'ColorRGB', undefined, undefined, { r: rgb.r, g: rgb.g, b: rgb.b });
+            };
+            // Sends the current color of the active color mode: the attributes of the other modes can be stale (i.e. CurrentX and CurrentY after a Shelly color update)
+            const sendActiveColor = (attributes: {
+              colorMode: ColorControl.ColorMode;
+              colorTemperatureMireds?: number;
+              currentHue?: number;
+              currentSaturation?: number;
+              currentX?: number;
+              currentY?: number;
+            }): void => {
+              if (attributes.colorMode === ColorControl.ColorMode.ColorTemperatureMireds) sendColorTemperature(attributes.colorTemperatureMireds);
+              else if (attributes.colorMode === ColorControl.ColorMode.CurrentXAndCurrentY) sendColorXy(attributes.currentX, attributes.currentY);
+              else sendColorHs(attributes.currentHue, attributes.currentSaturation);
+            };
+            if (hasXy) {
+              // Matter 1.6.1 Application Cluster § 3.2.8.11: the final CurrentX and CurrentY are sent.
+              child.subscribeCommand(ColorControl, 'moveToColor', (data) => {
+                sendColorXy(data.attributes.currentX, data.attributes.currentY);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.12.4: Matterbridge moves each axis with a nonzero rate at once to its limit, 65279 (positive) or 0 (negative),
+              // the end point the move reaches: the final CurrentX and CurrentY are sent. Both rates at zero only stop the movement and leave ColorMode unchanged:
+              // the current color of the active color mode is sent again.
+              child.subscribeCommand(ColorControl, 'moveColor', (data) => {
+                sendActiveColor(data.attributes);
+              });
+              // Matter 1.6.1 Application Cluster § 3.2.8.13: Matterbridge does not manage the transitions, so a step applies StepX and StepY at once: the final CurrentX and CurrentY are sent.
+              child.subscribeCommand(ColorControl, 'stepColor', (data) => {
+                sendColorXy(data.attributes.currentX, data.attributes.currentY);
+              });
+            }
+
+            // Matter 1.6.1 Application Cluster § 3.2.8.20: stopMoveStep leaves the attributes at their value, which is already final because Matterbridge does not manage the transitions.
+            // The current color of the active color mode is sent again.
+            child.subscribeCommand(ColorControl, 'stopMoveStep', (data) => {
+              sendActiveColor(data.attributes);
+            });
+          }
 
           // Add event handler from Shelly
           component.on('update', (component: string, property: string, value: ShellyDataType) => {
@@ -953,18 +1075,15 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           // Add the electrical measurementa cluster on the same endpoint
           this.addElectricalMeasurements(mbDevice, child, device, component);
 
-          // Add command handlers
-          child.addCommandHandler('identify', ({ request }) => {
+          // Subscribe to the executed commands: Toggle is covered by the 'on' and 'off' subscriptions, matter.js implements toggle() by delegating to on() or off()
+          child.subscribeCommand(Identify, 'identify', ({ request }) => {
             shellyIdentifyCommandHandler(child, component, request);
           });
-          child.addCommandHandler('on', () => {
+          child.subscribeCommand(OnOff, 'on', () => {
             shellySwitchCommandHandler(child, component, 'On');
           });
-          child.addCommandHandler('off', () => {
+          child.subscribeCommand(OnOff, 'off', () => {
             shellySwitchCommandHandler(child, component, 'Off');
-          });
-          child.addCommandHandler('toggle', () => {
-            shellySwitchCommandHandler(child, component, 'Toggle');
           });
 
           // Add event handler
@@ -992,10 +1111,12 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           // Add the electrical measurementa cluster on the same endpoint
           this.addElectricalMeasurements(mbDevice, child, device, component);
 
-          // Add command handlers
-          child.addCommandHandler('identify', ({ request }) => {
+          // Subscribe to the executed commands
+          child.subscribeCommand(Identify, 'identify', ({ request }) => {
             shellyIdentifyCommandHandler(child, component, request);
           });
+
+          // Add command handlers
           child.addCommandHandler('upOrOpen', ({ attributes }) => {
             // child.setAttribute(WindowCovering.id, 'targetPositionLiftPercent100ths', 0, child.log);
             attributes.currentPositionLiftPercent100ths = 0;
@@ -1029,9 +1150,14 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         } else if (component.name === 'PowerMeter') {
           const pmComponent = device.getComponent(key);
           if (pmComponent) {
-            const tagList = this.addTagList(component);
+            // For triphase devices (shellypro3em and shelly3em63g3), tag em:0/em:1/em:2/em:3 with the Matter Electrical
+            // Measurement namespace (Ac for the total, AcPhase1/2/3 for phase A/B/C) instead of the generic sibling index
+            const tagList = device.profile === 'triphase' && key.startsWith('em:') ? this.addPhaseTagList(component) : this.addTagList(component);
+            // For triphase devices, nest the phase endpoints em:1/em:2/em:3 under the total endpoint em:0, per Device Library § 14.9.6.1 (figure 31):
+            // em:0 keeps the Tree Topology and its PartsList lists the three phases, so the total measures itself and its phases (not the whole bridge node)
+            const parent = device.profile === 'triphase' && key.startsWith('em:') && key !== 'em:0' ? (mbDevice.getChildEndpointById('em:0') ?? mbDevice) : mbDevice;
             // Add the Matter 1.3 electricalSensor device type with the ElectricalPowerMeasurement and ElectricalEnergyMeasurement clusters
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(
+            const child = parent.addChildDeviceTypeWithClusterServer(
               key,
               [electricalSensor],
               [ElectricalPowerMeasurement.id, ElectricalEnergyMeasurement.id],
@@ -1215,10 +1341,10 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         } else if (component.name === 'Illuminance') {
           const illuminanceComponent = device.getComponent(key);
           if (illuminanceComponent?.hasProperty('lux') && isValidNumber(illuminanceComponent.getValue('lux'), 0, 10000)) {
-            const child = mbDevice.addChildDeviceTypeWithClusterServer(key, [lightSensor], [], undefined, config.debug);
+            const child = mbDevice.addChildDeviceType(key, [lightSensor], undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
-            const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(illuminanceComponent.getValue('lux') as number), 0xfffe), 0));
-            child.createDefaultIlluminanceMeasurementClusterServer(matterLux);
+            child.createDefaultIlluminanceMeasurementClusterServer(luxToMatter(illuminanceComponent.getValue('lux') as number));
+            child.addRequiredClusterServers();
             // Add event handler
             illuminanceComponent.on('update', (component: string, property: string, value: ShellyDataType) => {
               shellyUpdateHandler(this, mbDevice, device, component, property, value);
@@ -1243,7 +1369,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeAttribute(
               Thermostat.id,
               'occupiedHeatingSetpoint',
-              (newValue: number, oldValue: number) => {
+              (newValue: number, oldValue: number, context) => {
+                if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                 if (isValidNumber(newValue, 4 * 100, 31 * 100) && isValidNumber(oldValue, 4 * 100, 31 * 100) && newValue !== oldValue) {
                   mbDevice.log.info(`Thermostat occupiedHeatingSetpoint changed from ${oldValue / 100} to ${newValue / 100}`);
                   if (device.thermostatSetpointTimeout) clearTimeout(device.thermostatSetpointTimeout);
@@ -1258,7 +1385,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeAttribute(
               Thermostat.id,
               'systemMode',
-              (newValue: number, oldValue: number) => {
+              (newValue: number, oldValue: number, context) => {
+                if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                 mbDevice.log.info(`Thermostat systemMode changed from ${oldValue} to ${newValue}`);
                 if (
                   isValidNumber(newValue, Thermostat.SystemMode.Off, Thermostat.SystemMode.Heat) &&
@@ -1279,8 +1407,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               },
               mbDevice.log,
             );
-            // Add command handlers
-            child.addCommandHandler('identify', ({ request }) => {
+            // Subscribe to the executed commands
+            child.subscribeCommand(Identify, 'identify', ({ request }) => {
               shellyIdentifyCommandHandler(child, component, request);
             });
             // Add event handler
@@ -1309,7 +1437,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               child.subscribeAttribute(
                 Thermostat.id,
                 'occupiedHeatingSetpoint',
-                (newValue: number, oldValue: number) => {
+                (newValue: number, oldValue: number, context) => {
+                  if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                   if (isValidNumber(newValue, 5 * 100, 35 * 100) && isValidNumber(oldValue, 5 * 100, 35 * 100) && newValue !== oldValue) {
                     mbDevice.log.info(`Thermostat occupiedHeatingSetpoint changed from ${oldValue / 100} to ${newValue / 100}`);
                     if (device.thermostatSetpointTimeout) clearTimeout(device.thermostatSetpointTimeout);
@@ -1329,7 +1458,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               child.subscribeAttribute(
                 Thermostat.id,
                 'occupiedCoolingSetpoint',
-                (newValue: number, oldValue: number) => {
+                (newValue: number, oldValue: number, context) => {
+                  if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                   if (isValidNumber(newValue, 5 * 100, 35 * 100) && isValidNumber(oldValue, 5 * 100, 35 * 100) && newValue !== oldValue) {
                     mbDevice.log.info(`Thermostat occupiedCoolingSetpoint changed from ${oldValue / 100} to ${newValue / 100}`);
                     if (device.thermostatSetpointTimeout) clearTimeout(device.thermostatSetpointTimeout);
@@ -1349,7 +1479,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             child.subscribeAttribute(
               Thermostat.id,
               'systemMode',
-              (newValue: number, oldValue: number) => {
+              (newValue: number, oldValue: number, context) => {
+                if (context.fabric === undefined) return; // Local change (i.e. an update from the Shelly): do not send it back
                 mbDevice.log.info(`Thermostat systemMode changed from ${oldValue} to ${newValue}`);
                 if (
                   isValidNumber(newValue, Thermostat.SystemMode.Off, Thermostat.SystemMode.Heat) &&
@@ -1372,8 +1503,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
               },
               mbDevice.log,
             );
-            // Add command handlers
-            child.addCommandHandler('identify', ({ request }) => {
+            // Subscribe to the executed commands
+            child.subscribeCommand(Identify, 'identify', ({ request }) => {
               shellyIdentifyCommandHandler(child, component, request);
             });
             // Add event handler
@@ -1461,8 +1592,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (luxComponent?.hasProperty('value') && isValidNumber(luxComponent.getValue('value'), 0)) {
             const child = mbDevice.addChildDeviceType(key, [lightSensor], undefined, config.debug);
             child.log.logName = `${device.name} ${key}`;
-            const matterLux = Math.round(Math.max(Math.min(10000 * Math.log10(luxComponent.getValue('value') as number), 0xfffe), 0));
-            child.createDefaultIlluminanceMeasurementClusterServer(matterLux);
+            child.createDefaultIlluminanceMeasurementClusterServer(luxToMatter(luxComponent.getValue('value') as number));
             child.addRequiredClusterServers();
             // Add event handler
             luxComponent.on('update', (component: string, property: string, value: ShellyDataType) => {
@@ -1623,6 +1753,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
       this.changedDevices.set(device, device);
     }
     this.log.info(`Loaded ${CYAN}${this.changedDevices.size}${nf} changed Shelly devices from the storage`);
+    this.wssSendSnackbarMessage(`Loaded ${this.changedDevices.size} changed Shelly devices from the storage`);
 
     // Load the gateway Shelly devices from previous session
     const gatewayDevices = await this.nodeStorage.get<string[]>('GatewayDevices', []);
@@ -1634,6 +1765,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
       this.gatewayDevices.set(device, device);
     }
     this.log.info(`Loaded ${CYAN}${this.gatewayDevices.size}${nf} gateway Shelly devices from the storage`);
+    this.wssSendSnackbarMessage(`Loaded ${this.gatewayDevices.size} gateway Shelly devices from the storage`);
 
     // Add all stored devices
     if (this.config.enableStorageDiscover) {
@@ -1665,6 +1797,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
         }
       }
       this.log.info(`Loaded from storage ${this.storedDevices.size} Shelly devices`);
+      this.wssSendSnackbarMessage(`Loaded ${this.storedDevices.size} Shelly devices from storage`);
       await this.saveStoredDevices();
     }
 
@@ -1730,7 +1863,8 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
       mbDevice.configUrl = `${shellyDevice.port === 443 ? 'https' : 'http'}://${shellyDevice.host}:${shellyDevice.port}`;
       this.log.debug(`Configuring device ${dn}${mbDevice.deviceName}${db} configUrl ${YELLOW}${mbDevice.configUrl}${db}`);
 
-      for (const childEndpoint of mbDevice.getChildEndpoints()) {
+      // Walk the nested endpoints too: the triphase phases em:1, em:2 and em:3 are children of em:0
+      for (const childEndpoint of getDescendantEndpoints(mbDevice)) {
         const label = childEndpoint.id;
         if (!label) continue;
         // Configure the cluster OnOff attribute onOff
@@ -1750,7 +1884,7 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
           if (!lightComponent) continue;
           const level = lightComponent.getValue('brightness') as number;
           if (isValidNumber(level, 1, 100)) {
-            const matterLevel = Math.max(Math.min(Math.round((level / 100) * 254), 254), 1);
+            const matterLevel = shellyToMatter(level);
             this.log.info(`Configuring device ${dn}${mbDevice.deviceName}${nf} component ${hk}${label}${nf}:${zb}brightness ${YELLOW}${matterLevel}${nf}`);
             await childEndpoint.setAttribute(LevelControl.id, 'currentLevel', matterLevel, shellyDevice.log);
           }
@@ -1761,31 +1895,34 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
             const blue = lightComponent.getValue('blue') as number;
             if (isValidNumber(red, 0, 255) && isValidNumber(green, 0, 255) && isValidNumber(blue, 0, 255)) {
               this.log.info(`Configuring device ${dn}${mbDevice.deviceName}${nf} component ${hk}${label}${nf}:${zb}rgb ${YELLOW}${red},${green},${blue}${nf}`);
-              const hsl = rgbColorToHslColor({ r: red, g: green, b: blue });
-              this.log.debug(`ColorRgbToHsl: R:${red} G:${green} B:${blue} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
-              const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-              const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-              if (isValidNumber(hue, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+              const { hue, saturation } = rgbToMatterHueSaturation({ r: red, g: green, b: blue });
+              this.log.debug(`ColorRgbToHsv: R:${red} G:${green} B:${blue} => Hue:${hue} Saturation:${saturation}`);
+              // White and gray have no hue: with saturation 0 the stored hue is kept
+              if (saturation > 0) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
               if (isValidNumber(saturation, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
               await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+              await childEndpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
             }
-          }
-          if (lightComponent.hasProperty('temp') && shellyDevice.profile !== 'color') {
-            await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.ColorTemperatureMireds, shellyDevice.log);
           }
           if (lightComponent.hasProperty('rgb') && shellyDevice.profile !== 'white') {
             const rgb = lightComponent.getValue('rgb') as object;
             if (isValidArray(rgb, 3, 3) && isValidNumber(rgb[0], 0, 255) && isValidNumber(rgb[1], 0, 255) && isValidNumber(rgb[2], 0, 255)) {
               this.log.info(`Configuring device ${dn}${mbDevice.deviceName}${nf} component ${hk}${label}${nf}:${zb}rgb ${YELLOW}${rgb[0]},${rgb[1]},${rgb[2]}${nf}`);
-              const hsl = rgbColorToHslColor({ r: rgb[0], g: rgb[1], b: rgb[2] });
-              this.log.debug(`ColorRgbToHsl: R:${rgb[0]} G:${rgb[1]} B:${rgb[2]} => H:${hsl.h} S:${hsl.s} L:${hsl.l}`);
-              const hue = Math.max(Math.min(Math.round((hsl.h / 360) * 254), 254), 0);
-              const saturation = Math.max(Math.min(Math.round((hsl.s / 100) * 254), 254), 0);
-              if (isValidNumber(hue, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
+              const { hue, saturation } = rgbToMatterHueSaturation({ r: rgb[0], g: rgb[1], b: rgb[2] });
+              this.log.debug(`ColorRgbToHsv: R:${rgb[0]} G:${rgb[1]} B:${rgb[2]} => Hue:${hue} Saturation:${saturation}`);
+              // White and gray have no hue: with saturation 0 the stored hue is kept
+              if (saturation > 0) await childEndpoint.setAttribute(ColorControl.id, 'currentHue', hue, shellyDevice.log);
               if (isValidNumber(saturation, 0, 254)) await childEndpoint.setAttribute(ColorControl.id, 'currentSaturation', saturation, shellyDevice.log);
               await childEndpoint.setAttribute(ColorControl.id, 'colorMode', ColorControl.ColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
+              await childEndpoint.setAttribute(ColorControl.id, 'enhancedColorMode', ColorControl.EnhancedColorMode.CurrentHueAndCurrentSaturation, shellyDevice.log);
             }
           }
+        }
+        // Use the Shelly reading to refresh any temperature persisted under the old conversion.
+        if (childEndpoint.hasClusterServer(ColorControl)) {
+          const lightComponent = shellyDevice.getComponent(label);
+          const temperature = lightComponent?.getProperty('ct')?.value ?? (shellyDevice.profile === 'color' ? undefined : lightComponent?.getProperty('temp')?.value);
+          await updateShellyColorTemperature(childEndpoint, temperature, shellyDevice);
         }
         // Configure the cluster WindowCovering attribute currentPositionLiftPercent100ths
         if (label.startsWith('cover') || label.startsWith('roller')) {
@@ -2026,6 +2163,18 @@ export class ShellyPlatform extends MatterbridgeDynamicPlatform {
     else if (component.index >= 100 && component.index <= 130) number = component.index - 100;
     const semtag = number === undefined ? undefined : Object.values(CommonNumberTag).find((tag) => tag.tag === number);
     return semtag ? [getSemtag(semtag, component.id)] : undefined;
+  }
+
+  // Tag the em:0 (total) and em:1/em:2/em:3 (phase A/B/C) components of a triphase device (shellypro3em and shelly3em63g3)
+  // with the Matter Electrical Measurement namespace, per Device Library § 14.9.6.1 (Electrical Utility Meter Topology)
+  // The standard tags describe themselves, so they carry no Label (Matter 1.6.1 Core § 7.19.2.46)
+  private addPhaseTagList(component: ShellyComponent): Semtag[] | undefined {
+    let tagList: Semtag | undefined;
+    if (component.index === 0) tagList = getSemtag(ElectricalMeasurementTag.Ac);
+    else if (component.index === 1) tagList = getSemtag(ElectricalMeasurementTag.AcPhase1);
+    else if (component.index === 2) tagList = getSemtag(ElectricalMeasurementTag.AcPhase2);
+    else if (component.index === 3) tagList = getSemtag(ElectricalMeasurementTag.AcPhase3);
+    return tagList ? [tagList] : undefined;
   }
 
   private hasElectricalMeasurements(shelly: ShellyDevice, component: ShellyComponent): boolean {

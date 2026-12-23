@@ -6,16 +6,16 @@
     "slot": 1,
     "model": "SNSN-0031Z",
     "gen": 2,
-    "fw_id": "20260311-095851/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-122206/2.0.3-g4601943",
+    "ver": "2.0.3",
     "app": "PlusSmoke",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -46,9 +46,11 @@
       "device": {
         "name": "Plus Smoke",
         "mac": "E08CFE8BD798",
-        "fw_id": "20260311-095851/1.7.5-g9979d16",
+        "fw_id": "20261026-122206/2.0.3-g4601943",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -60,19 +62,24 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-20"
+      },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.110:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 15
+      "cfg_rev": 23
     },
     "wifi": {
       "ap": {
@@ -107,20 +114,22 @@
     },
     "ws": {
       "enable": true,
-      "server": "ws://192.168.69.100:8485",
+      "server": "ws://192.168.69.110:8485",
       "ssl_ca": "ca.pem"
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "e0:8c:fe:8b:d7:9a,p"
+    },
     "cloud": {
       "connected": true
     },
     "devicepower:0": {
       "id": 0,
       "battery": {
-        "V": 3,
-        "percent": 100
+        "V": 2.98,
+        "percent": 94
       }
     },
     "mqtt": {
@@ -134,44 +143,45 @@
     "sys": {
       "mac": "E08CFE8BD798",
       "restart_required": false,
-      "time": "11:12",
-      "unixtime": 1779354762,
-      "last_sync_ts": 1779354749,
-      "uptime": 15,
-      "ram_size": 252108,
-      "ram_free": 152860,
-      "ram_min_free": 132668,
+      "time": "12:56",
+      "unixtime": 1795953377,
+      "last_sync_ts": 1795953362,
+      "uptime": 16,
+      "ram_size": 271004,
+      "ram_free": 164044,
+      "ram_min_free": 146060,
       "fs_size": 393216,
-      "fs_free": 184320,
-      "cfg_rev": 15,
+      "fs_free": 176128,
+      "cfg_rev": 23,
       "kvs_rev": 0,
       "webhook_rev": 0,
       "available_updates": {
         "beta": {
-          "version": "2.0.0-beta1"
+          "version": "2.2.0-beta2"
         }
       },
       "wakeup_reason": {
         "boot": "poweron",
-        "cause": "button"
+        "cause": "alarm_test"
       },
       "wakeup_period": 86400,
       "reset_reason": 1,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.97",
+      "sta_ip": "192.168.70.29",
       "status": "got ip",
       "ssid": "",
-      "bssid": "20:23:51:59:e7:ac",
-      "rssi": -59
+      "channel": 5,
+      "rssi": -58,
+      "bssid": "20:23:51:59:e7:ac"
     },
     "ws": {
-      "connected": true
+      "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 15,
+  "cfg_rev": 0,
   "offset": 0,
   "total": 0
 }

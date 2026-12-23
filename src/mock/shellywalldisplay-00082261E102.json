@@ -4,18 +4,18 @@
     "mac": "00082261E102",
     "model": "SAWD-0A1XX10EU1",
     "gen": 2,
-    "fw_id": "20260520-144343/2.6.2-06f6da23",
-    "ver": "2.6.2",
+    "fw_id": "20261111-155642/2.8.5-9f477cfd4",
+    "ver": "2.8.5",
     "app": "WallDisplay",
     "auth_en": false,
-    "uptime": 139,
-    "app_uptime": 74,
+    "uptime": 1200439,
+    "app_uptime": 1200364,
     "ram_size": 134217728,
-    "ram_free": 43317248,
+    "ram_free": 42164576,
     "fs_size": 5009186816,
-    "fs_free": 4616445952,
+    "fs_free": 4857794560,
     "discoverable": false,
-    "cfg_rev": 119,
+    "cfg_rev": 127,
     "schedule_rev": 0,
     "webhook_rev": 0,
     "virtual_rev": 0,
@@ -25,12 +25,14 @@
     "batch_id": "3872b",
     "batch_date": 231211,
     "available_updates": {},
+    "security_update": "",
     "restart_required": false,
-    "unixtime": 1779366822,
+    "unixtime": 1795954698,
     "relay_in_thermostat": true,
     "relays_in_thermostat": [0],
     "sensor_in_thermostat": true,
     "awaiting_auth_code": false,
+    "controls_matter_devices": false,
     "ch": ["switch:0"]
   },
   "settings": {
@@ -92,23 +94,23 @@
     "ui": {
       "brightness": {
         "auto": true,
-        "level": 27,
+        "level": 0,
         "min_level": 1,
         "auto_off": {
-          "enable": false,
+          "enable": true,
           "by_lux": false,
-          "timeout": 0
+          "timeout": 30
         },
         "auto_dim": {
           "enable": true,
-          "timeout": 5
+          "timeout": 10
         }
       },
       "lock_type": "none",
       "disable_gestures_when_locked": false,
       "use_F": false,
       "screen_saver": {
-        "enable": false,
+        "enable": true,
         "timeout": 10,
         "priority_element": "CLOCK"
       },
@@ -120,11 +122,11 @@
     "sys": {
       "device": {
         "name": "Wall Display",
-        "fw_id": "20260520-144343/2.6.2-06f6da23",
+        "fw_id": "20261111-155642/2.8.5-9f477cfd4",
         "mac": "00082261E102",
         "discoverable": false
       },
-      "cfg_rev": 119,
+      "cfg_rev": 127,
       "location": null,
       "sntp": {
         "server": "time.google.com"
@@ -156,7 +158,7 @@
         }
       },
       "media_player_enabled": false,
-      "tzdata": "2026a",
+      "tzdata": "2026f",
       "icu_version": "2016f",
       "ui_data": {
         "device_revision": "1-118"
@@ -194,7 +196,9 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "mac": "00:00:46:35:1F:E7"
+    },
     "cloud": {
       "connected": true
     },
@@ -203,22 +207,22 @@
     },
     "temperature:0": {
       "id": 0,
-      "tC": 31.9,
-      "tF": 89
+      "tC": 27.4,
+      "tF": 81
     },
     "humidity:0": {
       "id": 0,
-      "rh": 40.7
+      "rh": 32.9
     },
     "illuminance:0": {
       "id": 0,
-      "lux": 200,
+      "lux": 2000,
       "illumination": "bright"
     },
     "switch:0": {
       "id": 0,
       "output": false,
-      "source": "Auto power on (off)"
+      "source": "THERMOSTAT"
     },
     "input:0": {
       "id": 0,
@@ -229,18 +233,18 @@
       "mac": "00082261E102",
       "model": "SAWD-0A1XX10EU1",
       "gen": 2,
-      "fw_id": "20260520-144343/2.6.2-06f6da23",
-      "ver": "2.6.2",
+      "fw_id": "20261111-155642/2.8.5-9f477cfd4",
+      "ver": "2.8.5",
       "app": "WallDisplay",
       "auth_en": false,
-      "uptime": 139,
-      "app_uptime": 74,
+      "uptime": 1200439,
+      "app_uptime": 1200364,
       "ram_size": 134217728,
-      "ram_free": 43317248,
+      "ram_free": 42164576,
       "fs_size": 5009186816,
-      "fs_free": 4616441856,
+      "fs_free": 4857794560,
       "discoverable": false,
-      "cfg_rev": 119,
+      "cfg_rev": 127,
       "schedule_rev": 0,
       "webhook_rev": 0,
       "virtual_rev": 0,
@@ -250,23 +254,26 @@
       "batch_id": "3872b",
       "batch_date": 231211,
       "available_updates": {},
+      "security_update": "",
       "restart_required": false,
-      "unixtime": 1779366822,
+      "unixtime": 1795954698,
       "relay_in_thermostat": true,
       "relays_in_thermostat": [0],
       "sensor_in_thermostat": true,
       "awaiting_auth_code": false,
+      "controls_matter_devices": false,
       "ch": ["switch:0"]
     },
     "wifi": {
-      "sta_ip": "192.168.68.54",
+      "sta_ip": "192.168.68.89",
       "status": "got ip",
       "mac": "00:08:22:61:E1:02",
       "ssid": "",
-      "rssi": -59,
+      "rssi": -65,
       "netmask": "255.255.252.0",
       "gw": "192.168.68.1",
-      "nameserver": "208.67.222.222"
+      "nameserver": "208.67.222.222",
+      "freq": 2432
     },
     "media": {
       "playback": {
@@ -295,8 +302,8 @@
       "enable": true,
       "target_C": 21,
       "target_F": 70,
-      "current_C": 31.9,
-      "current_F": 89,
+      "current_C": 27.4,
+      "current_F": 81,
       "output": false,
       "errors": [],
       "schedules": {
@@ -305,7 +312,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 119,
+  "cfg_rev": 127,
   "offset": 0,
   "total": 0
 }

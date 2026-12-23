@@ -6,16 +6,16 @@
     "slot": 1,
     "model": "S3PM-001PCEU16",
     "gen": 3,
-    "fw_id": "20260311-095849/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150304/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "MiniPMG3",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -24,6 +24,14 @@
     "cloud": {
       "enable": true,
       "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "mqtt": {
       "enable": false,
@@ -41,15 +49,22 @@
     "pm1:0": {
       "id": 0,
       "name": "PMmini Gen3",
-      "reverse": false
+      "reverse": false,
+      "alarms": {
+        "voltage": [null, null],
+        "current": [null, null],
+        "power": [null, null]
+      }
     },
     "sys": {
       "device": {
         "name": "PMmini Gen3",
         "mac": "84FCE63957F4",
-        "fw_id": "20260311-095849/1.7.5-g9979d16",
+        "fw_id": "20261109-150304/2.2.0-g7968dca",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -61,11 +76,16 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "0-37"
+      },
       "rpc_udp": {
         "dst_addr": null,
         "listen_port": null
@@ -73,7 +93,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 32
+      "cfg_rev": 37
     },
     "wifi": {
       "ap": {
@@ -116,64 +136,69 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "84:fc:e6:39:57:f6,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": true
+    },
+    "infino:0": {
+      "id": 0
     },
     "mqtt": {
       "connected": false
     },
     "pm1:0": {
       "id": 0,
-      "voltage": 234.5,
-      "current": 0.043,
-      "apower": 4.4,
+      "voltage": 235.8,
+      "current": 0.045,
+      "apower": 4.5,
       "freq": 50.1,
       "aenergy": {
-        "total": 73112.963,
-        "by_minute": [0, 0, 213.298],
-        "minute_ts": 1779361680
+        "total": 83452.676,
+        "by_minute": [0, 213.298, 0],
+        "minute_ts": 1795955700
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361680
+        "minute_ts": 1795955700
       }
     },
     "sys": {
       "mac": "84FCE63957F4",
       "restart_required": false,
-      "time": "13:08",
-      "unixtime": 1779361724,
-      "last_sync_ts": 1779361466,
-      "uptime": 3631216,
-      "ram_size": 268460,
-      "ram_free": 139948,
-      "ram_min_free": 105728,
-      "fs_size": 1048576,
-      "fs_free": 630784,
-      "cfg_rev": 32,
+      "time": "13:35",
+      "unixtime": 1795955709,
+      "last_sync_ts": 1795954060,
+      "uptime": 1194787,
+      "ram_size": 280968,
+      "ram_free": 109000,
+      "ram_min_free": 66292,
+      "fs_size": 917504,
+      "fs_free": 466944,
+      "cfg_rev": 37,
       "kvs_rev": 0,
       "schedule_rev": 3,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "btrelay_rev": 1,
+      "available_updates": {},
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.63",
+      "sta_ip": "192.168.68.77",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -51,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -60,
       "sta_ip6": ["fe80::86fc:e6ff:fe39:57f4", "fd78:cbf8:4939:46e2:86fc:e6ff:fe39:57f4"]
     },
     "ws": {
@@ -181,7 +206,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 32,
+  "cfg_rev": 37,
   "offset": 0,
   "total": 0
 }

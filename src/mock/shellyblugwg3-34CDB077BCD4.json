@@ -6,16 +6,16 @@
     "slot": 1,
     "model": "S3GW-1DBT001",
     "gen": 3,
-    "fw_id": "20260311-095814/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150108/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "BluGwG3",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -45,9 +45,11 @@
       "device": {
         "name": "BLU Gateway Gen3",
         "mac": "34CDB077BCD4",
-        "fw_id": "20260311-095814/1.7.5-g9979d16",
+        "fw_id": "20261109-150108/2.2.0-g7968dca",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -59,19 +61,24 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-26"
+      },
       "rpc_udp": {
-        "dst_addr": null,
-        "listen_port": null
+        "dst_addr": "192.168.69.100:8585",
+        "listen_port": 8585
       },
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 21
+      "cfg_rev": 30
     },
     "wifi": {
       "ap": {
@@ -114,7 +121,10 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "34:cd:b0:77:bc:d6,p",
+      "flags": ["advertising", "scanning"]
+    },
     "blugw": {},
     "bthome": {},
     "cloud": {
@@ -126,34 +136,35 @@
     "sys": {
       "mac": "34CDB077BCD4",
       "restart_required": false,
-      "time": "13:10",
-      "unixtime": 1779361814,
-      "last_sync_ts": 1779360240,
-      "uptime": 1048617,
-      "ram_size": 267408,
-      "ram_free": 77380,
-      "ram_min_free": 40560,
+      "time": "13:40",
+      "unixtime": 1795956019,
+      "last_sync_ts": 1795954558,
+      "uptime": 255817,
+      "ram_size": 280524,
+      "ram_free": 90380,
+      "ram_min_free": 26532,
       "fs_size": 1310720,
-      "fs_free": 831488,
-      "cfg_rev": 21,
+      "fs_free": 802816,
+      "cfg_rev": 30,
       "kvs_rev": 0,
       "schedule_rev": 0,
       "webhook_rev": 1,
-      "btrelay_rev": 136,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
+      "btrelay_rev": 142,
+      "available_updates": {},
+      "reset_reason": 4,
+      "backup": {},
+      "default_config": {
+        "exists": false
       },
-      "reset_reason": 1,
-      "utc_offset": 7200
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.76",
+      "sta_ip": "192.168.68.51",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -54,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -58,
       "sta_ip6": ["fe80::36cd:b0ff:fe77:bcd4", "fd78:cbf8:4939:46e2:36cd:b0ff:fe77:bcd4"]
     },
     "ws": {
@@ -165,25 +176,25 @@
       "key": "blutrv:200",
       "status": {
         "id": 200,
-        "target_C": 10,
-        "current_C": 23.9,
+        "target_C": 16.5,
+        "current_C": 22.5,
         "pos": 0,
         "errors": ["not_calibrated"],
         "connected": true,
-        "rssi": -38,
-        "battery": 81,
-        "packet_id": 155,
-        "last_updated_ts": 1779361811,
+        "rssi": -45,
+        "battery": 100,
+        "packet_id": 95,
+        "last_updated_ts": 1795956011,
+        "key": false,
         "paired": true,
         "rpc": true,
-        "rsv": 43,
-        "fw_ver": "v1.2.1"
+        "rsv": 56,
+        "fw_ver": "v1.5.1"
       },
       "config": {
         "id": 200,
         "addr": "28:68:47:fc:9a:6b",
         "name": "BluTrv 200",
-        "key": null,
         "trv": "bthomedevice:200",
         "temp_sensors": ["bthomesensor:207"],
         "dw_sensors": ["bthomesensor:210"],
@@ -191,33 +202,32 @@
         "meta": {}
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 8
+        "model_id": 8,
+        "model_idname": "SBTR-001AEU"
       }
     },
     {
       "key": "blutrv:201",
       "status": {
         "id": 201,
-        "target_C": 10,
-        "current_C": 24,
+        "target_C": 15,
+        "current_C": 21.9,
         "pos": 0,
-        "errors": ["not_calibrated"],
         "connected": true,
-        "rssi": -38,
-        "battery": 92,
-        "packet_id": 17,
-        "last_updated_ts": 1779361814,
+        "rssi": -43,
+        "battery": 100,
+        "packet_id": 237,
+        "last_updated_ts": 1795956018,
+        "key": false,
         "paired": true,
         "rpc": true,
-        "rsv": 26,
-        "fw_ver": "v1.2.1"
+        "rsv": 30,
+        "fw_ver": "v1.5.1"
       },
       "config": {
         "id": 201,
         "addr": "28:db:a7:b5:d1:ca",
         "name": "BluTrv 201",
-        "key": null,
         "trv": "bthomedevice:203",
         "temp_sensors": ["bthomesensor:219"],
         "dw_sensors": ["bthomesensor:210"],
@@ -225,28 +235,28 @@
         "meta": {}
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 8
+        "model_id": 8,
+        "model_idname": "SBTR-001AEU"
       }
     },
     {
       "key": "bthomedevice:200",
       "status": {
         "id": 200,
-        "rssi": -38,
-        "battery": 81,
-        "packet_id": 155,
-        "last_updated_ts": 1779361811,
+        "rssi": -45,
+        "battery": 100,
+        "packet_id": 95,
+        "last_updated_ts": 1795956011,
+        "key": false,
         "paired": true,
         "rpc": true,
-        "rsv": 43,
-        "fw_ver": "v1.2.1"
+        "rsv": 56,
+        "fw_ver": "v1.5.1"
       },
       "config": {
         "id": 200,
         "addr": "28:68:47:fc:9a:6b",
         "name": "BluTrv 200",
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -255,28 +265,28 @@
         }
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 8
+        "model_id": 8,
+        "model_idname": "SBTR-001AEU"
       }
     },
     {
       "key": "bthomedevice:201",
       "status": {
         "id": 201,
-        "rssi": -61,
-        "battery": 100,
-        "packet_id": 93,
-        "last_updated_ts": 1779361801,
+        "rssi": null,
+        "battery": null,
+        "packet_id": null,
+        "last_updated_ts": null,
+        "key": false,
         "paired": true,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 201,
         "addr": "7c:c6:b6:65:2d:87",
         "name": null,
-        "key": null,
         "meta": {
           "ui": {
             "view": "",
@@ -285,53 +295,53 @@
         }
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 3
+        "model_id": 3,
+        "model_idname": "SBHT-003C"
       }
     },
     {
       "key": "bthomedevice:202",
       "status": {
         "id": 202,
-        "rssi": -45,
-        "battery": 100,
-        "packet_id": 169,
-        "last_updated_ts": 1779344977,
+        "rssi": -41,
+        "battery": 93,
+        "packet_id": 208,
+        "last_updated_ts": 1795945630,
+        "key": false,
         "paired": true,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 202,
         "addr": "0c:ef:f6:f1:d7:7b",
         "name": null,
-        "key": null,
         "meta": null
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 2
+        "model_id": 2,
+        "model_idname": "SBDW-002C"
       }
     },
     {
       "key": "bthomedevice:203",
       "status": {
         "id": 203,
-        "rssi": -38,
-        "battery": 92,
-        "packet_id": 17,
-        "last_updated_ts": 1779361814,
+        "rssi": -43,
+        "battery": 100,
+        "packet_id": 237,
+        "last_updated_ts": 1795956018,
+        "key": false,
         "paired": true,
         "rpc": true,
-        "rsv": 26,
-        "fw_ver": "v1.2.1"
+        "rsv": 30,
+        "fw_ver": "v1.5.1"
       },
       "config": {
         "id": 203,
         "addr": "28:db:a7:b5:d1:ca",
         "name": "BluTrv 201",
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -340,28 +350,28 @@
         }
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 8
+        "model_id": 8,
+        "model_idname": "SBTR-001AEU"
       }
     },
     {
       "key": "bthomedevice:204",
       "status": {
         "id": 204,
-        "rssi": null,
-        "battery": null,
-        "packet_id": null,
-        "last_updated_ts": null,
+        "rssi": -64,
+        "battery": 100,
+        "packet_id": 46,
+        "last_updated_ts": 1795955965,
+        "key": false,
         "paired": true,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 204,
         "addr": "7c:c6:b6:bd:7a:9a",
         "name": null,
-        "key": null,
         "meta": {
           "ui": {
             "view": "",
@@ -370,16 +380,16 @@
         }
       },
       "attrs": {
-        "flags": 17,
-        "model_id": 3
+        "model_id": 3,
+        "model_idname": "SBHT-003C"
       }
     },
     {
       "key": "bthomesensor:200",
       "status": {
         "id": 200,
-        "value": 81,
-        "last_updated_ts": 1779361811
+        "value": 100,
+        "last_updated_ts": 1795956011
       },
       "config": {
         "id": 200,
@@ -394,7 +404,7 @@
       "key": "bthomesensor:201",
       "status": {
         "id": 201,
-        "last_updated_ts": 1070210576
+        "last_updated_ts": 1070216864
       },
       "config": {
         "id": 201,
@@ -409,8 +419,8 @@
       "key": "bthomesensor:202",
       "status": {
         "id": 202,
-        "value": 10,
-        "last_updated_ts": 1779361811
+        "value": 16.5,
+        "last_updated_ts": 1795956011
       },
       "config": {
         "id": 202,
@@ -425,8 +435,8 @@
       "key": "bthomesensor:203",
       "status": {
         "id": 203,
-        "value": 23.7,
-        "last_updated_ts": 1779361811
+        "value": 22.2,
+        "last_updated_ts": 1795956011
       },
       "config": {
         "id": 203,
@@ -441,8 +451,8 @@
       "key": "bthomesensor:204",
       "status": {
         "id": 204,
-        "value": 100,
-        "last_updated_ts": 1779361801
+        "value": 5,
+        "last_updated_ts": 1791682303
       },
       "config": {
         "id": 204,
@@ -457,8 +467,8 @@
       "key": "bthomesensor:205",
       "status": {
         "id": 205,
-        "value": 58,
-        "last_updated_ts": 1779361803
+        "value": 54,
+        "last_updated_ts": 1791678316
       },
       "config": {
         "id": 205,
@@ -473,7 +483,7 @@
       "key": "bthomesensor:206",
       "status": {
         "id": 206,
-        "last_updated_ts": 1070210576
+        "last_updated_ts": 1070216864
       },
       "config": {
         "id": 206,
@@ -488,8 +498,8 @@
       "key": "bthomesensor:207",
       "status": {
         "id": 207,
-        "value": 23.7,
-        "last_updated_ts": 1779361804
+        "value": 24.5,
+        "last_updated_ts": 1791678317
       },
       "config": {
         "id": 207,
@@ -504,8 +514,8 @@
       "key": "bthomesensor:208",
       "status": {
         "id": 208,
-        "value": 100,
-        "last_updated_ts": 1779344977
+        "value": 93,
+        "last_updated_ts": 1795945630
       },
       "config": {
         "id": 208,
@@ -520,8 +530,8 @@
       "key": "bthomesensor:209",
       "status": {
         "id": 209,
-        "value": 0,
-        "last_updated_ts": 1769940819
+        "value": 35,
+        "last_updated_ts": 1789991218
       },
       "config": {
         "id": 209,
@@ -537,7 +547,7 @@
       "status": {
         "id": 210,
         "value": true,
-        "last_updated_ts": 1769940820
+        "last_updated_ts": 1789991219
       },
       "config": {
         "id": 210,
@@ -553,7 +563,7 @@
       "status": {
         "id": 211,
         "value": 0,
-        "last_updated_ts": 1769940821
+        "last_updated_ts": 1789991220
       },
       "config": {
         "id": 211,
@@ -568,8 +578,8 @@
       "key": "bthomesensor:212",
       "status": {
         "id": 212,
-        "value": 92,
-        "last_updated_ts": 1779361814
+        "value": 100,
+        "last_updated_ts": 1795956018
       },
       "config": {
         "id": 212,
@@ -584,7 +594,7 @@
       "key": "bthomesensor:213",
       "status": {
         "id": 213,
-        "last_updated_ts": 1070210576
+        "last_updated_ts": 1070216864
       },
       "config": {
         "id": 213,
@@ -599,8 +609,8 @@
       "key": "bthomesensor:214",
       "status": {
         "id": 214,
-        "value": 10,
-        "last_updated_ts": 1779361814
+        "value": 15,
+        "last_updated_ts": 1795956018
       },
       "config": {
         "id": 214,
@@ -615,8 +625,8 @@
       "key": "bthomesensor:215",
       "status": {
         "id": 215,
-        "value": 24,
-        "last_updated_ts": 1779361814
+        "value": 22.6,
+        "last_updated_ts": 1795956018
       },
       "config": {
         "id": 215,
@@ -631,8 +641,8 @@
       "key": "bthomesensor:216",
       "status": {
         "id": 216,
-        "value": 23,
-        "last_updated_ts": 1767345266
+        "value": 100,
+        "last_updated_ts": 1795955965
       },
       "config": {
         "id": 216,
@@ -647,8 +657,8 @@
       "key": "bthomesensor:217",
       "status": {
         "id": 217,
-        "value": 34,
-        "last_updated_ts": 1767307000
+        "value": 41,
+        "last_updated_ts": 1795955965
       },
       "config": {
         "id": 217,
@@ -663,7 +673,7 @@
       "key": "bthomesensor:218",
       "status": {
         "id": 218,
-        "last_updated_ts": 1070210576
+        "last_updated_ts": 1070216864
       },
       "config": {
         "id": 218,
@@ -678,8 +688,8 @@
       "key": "bthomesensor:219",
       "status": {
         "id": 219,
-        "value": 21.1,
-        "last_updated_ts": 1767307002
+        "value": 22.5,
+        "last_updated_ts": 1795955965
       },
       "config": {
         "id": 219,
@@ -691,7 +701,7 @@
       }
     }
   ],
-  "cfg_rev": 21,
+  "cfg_rev": 30,
   "offset": 0,
   "total": 27
 }

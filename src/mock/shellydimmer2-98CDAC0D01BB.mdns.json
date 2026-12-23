@@ -57,7 +57,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": true,
-      "data": "192.168.1.184"
+      "data": "192.168.70.26"
     },
     {
       "name": "shellydimmer2-98CDAC0D01BB.local",

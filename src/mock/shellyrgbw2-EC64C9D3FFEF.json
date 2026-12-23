@@ -60,7 +60,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 15,
-      "peer": "192.168.1.20:5683",
+      "peer": "",
       "execute_enable": false
     },
     "sntp": {
@@ -94,8 +94,8 @@
     "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "14:49",
-    "unixtime": 1741441775,
+    "time": "13:37",
+    "unixtime": 1795955879,
     "led_status_disable": false,
     "debug_enable": false,
     "allow_cross_origin": false,
@@ -115,11 +115,11 @@
       {
         "name": null,
         "ison": false,
-        "red": 0,
-        "green": 255,
+        "red": 255,
+        "green": 21,
         "blue": 0,
         "white": 0,
-        "gain": 100,
+        "gain": 70,
         "transition": 1000,
         "effect": 0,
         "default_state": "last",
@@ -149,8 +149,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.226",
-      "rssi": -53
+      "ip": "192.168.68.54",
+      "rssi": -60
     },
     "cloud": {
       "enabled": true,
@@ -159,9 +159,9 @@
     "mqtt": {
       "connected": false
     },
-    "time": "14:49",
-    "unixtime": 1741441775,
-    "serial": 17433,
+    "time": "13:37",
+    "unixtime": 1795955879,
+    "serial": 26543,
     "has_update": false,
     "mac": "EC64C9D3FFEF",
     "cfg_changed_cnt": 0,
@@ -179,11 +179,11 @@
         "timer_duration": 0,
         "timer_remaining": 0,
         "mode": "color",
-        "red": 0,
-        "green": 255,
+        "red": 255,
+        "green": 21,
         "blue": 0,
         "white": 0,
-        "gain": 100,
+        "gain": 70,
         "effect": 0,
         "transition": 0,
         "power": 0,
@@ -195,7 +195,7 @@
         "power": 0,
         "is_valid": true,
         "overpower": false,
-        "timestamp": 1741445375,
+        "timestamp": 1795959479,
         "counters": [0, 0, 0],
         "total": 0
       }
@@ -215,10 +215,10 @@
       "beta_version": "20231107-164040/v1.14.1-rc1-g0617c15"
     },
     "ram_total": 51672,
-    "ram_free": 39156,
+    "ram_free": 39236,
     "fs_size": 233681,
-    "fs_free": 152106,
-    "uptime": 788493
+    "fs_free": 152357,
+    "uptime": 1201644
   },
   "components": [],
   "cfg_rev": 0,

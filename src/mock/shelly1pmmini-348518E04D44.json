@@ -3,11 +3,11 @@
     "name": "1PMmini Gen2",
     "id": "shelly1pmmini-348518e04d44",
     "mac": "348518E04D44",
-    "slot": 0,
+    "slot": 1,
     "model": "SNSW-001P8EU",
     "gen": 2,
-    "fw_id": "20260311-095857/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143154/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "Plus1PMMini",
     "auth_en": false,
     "auth_domain": null,
@@ -15,7 +15,7 @@
   },
   "settings": {
     "ble": {
-      "enable": false,
+      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -65,7 +65,7 @@
       "device": {
         "name": "1PMmini Gen2",
         "mac": "348518E04D44",
-        "fw_id": "20260311-095857/1.7.5-g9979d16",
+        "fw_id": "20261026-143154/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false
       },
@@ -91,7 +91,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 33
+      "cfg_rev": 35
     },
     "wifi": {
       "ap": {
@@ -150,58 +150,58 @@
       "source": "init",
       "output": false,
       "apower": 0,
-      "voltage": 233.3,
-      "freq": 50.1,
+      "voltage": 234.6,
+      "freq": 50,
       "current": 0,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361800
+        "minute_ts": 1795955880
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361800
+        "minute_ts": 1795955880
       },
       "temperature": {
-        "tC": 64.2,
-        "tF": 147.6
+        "tC": 61.4,
+        "tF": 142.5
       }
     },
     "sys": {
       "mac": "348518E04D44",
       "restart_required": false,
-      "time": "13:10",
-      "unixtime": 1779361804,
-      "last_sync_ts": 1779361007,
-      "uptime": 4643649,
-      "ram_size": 251920,
-      "ram_free": 122744,
-      "ram_min_free": 97544,
+      "time": "13:38",
+      "unixtime": 1795955909,
+      "last_sync_ts": 1795954518,
+      "uptime": 1201714,
+      "ram_size": 251576,
+      "ram_free": 76588,
+      "ram_min_free": 40236,
       "fs_size": 393216,
       "fs_free": 135168,
-      "cfg_rev": 33,
+      "cfg_rev": 35,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 1,
       "available_updates": {},
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.65",
+      "sta_ip": "192.168.68.96",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -67
+      "rssi": -66
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 33,
+  "cfg_rev": 35,
   "offset": 0,
   "total": 0
 }

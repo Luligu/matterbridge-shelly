@@ -81,7 +81,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=4", "app=Mini1G4", "ver=1.7.5"]
+      "data": ["gen=4"]
     },
     {
       "name": "1-Mini-Gen4.local",

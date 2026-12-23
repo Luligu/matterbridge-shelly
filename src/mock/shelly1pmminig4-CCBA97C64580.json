@@ -3,20 +3,20 @@
     "name": "1PM Mini Gen4",
     "id": "shelly1pmminig4-ccba97c64580",
     "mac": "CCBA97C64580",
-    "slot": 1,
+    "slot": 0,
     "model": "S4SW-001P8EU",
     "gen": 4,
-    "fw_id": "20260311-095832/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261113-111619/2.2.1-gffa2ea1",
+    "ver": "2.2.1",
     "app": "Mini1PMG4",
     "auth_en": false,
     "auth_domain": null,
     "matter": false,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -25,6 +25,14 @@
     "cloud": {
       "enable": true,
       "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "input:0": {
       "id": 0,
@@ -70,19 +78,27 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 2240,
       "voltage_limit": 280,
       "autorecover_voltage_errors": false,
       "current_limit": 8,
-      "reverse": false
+      "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
     },
     "sys": {
       "device": {
         "name": "1PM Mini Gen4",
         "mac": "CCBA97C64580",
-        "fw_id": "20260311-095832/1.7.5-g9979d16",
+        "fw_id": "20261113-111619/2.2.1-gffa2ea1",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -94,11 +110,16 @@
         "websocket": {
           "enable": false
         },
+        "file_log": {
+          "enable": false
+        },
         "udp": {
           "addr": null
         }
       },
-      "ui_data": {},
+      "ui_data": {
+        "device_revision": "1-51"
+      },
       "rpc_udp": {
         "dst_addr": "192.168.69.100:8585",
         "listen_port": 8585
@@ -106,7 +127,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 44
+      "cfg_rev": 52
     },
     "wifi": {
       "ap": {
@@ -149,12 +170,16 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "cc:ba:97:c6:45:82,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": true
+    },
+    "infino:0": {
+      "id": 0
     },
     "input:0": {
       "id": 0,
@@ -172,72 +197,78 @@
     "switch:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "output": false,
       "apower": 0,
-      "voltage": 232.6,
+      "voltage": 234.4,
       "freq": 50.2,
       "current": 0,
       "aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779352500
+        "minute_ts": 1795955880
       },
       "ret_aenergy": {
         "total": 0,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779352500
+        "minute_ts": 1795955880
+      },
+      "counts": {
+        "on_time": 0,
+        "on_time_rst_ts": 0,
+        "switch_on": 1,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 65.4,
-        "tF": 149.7
+        "tC": 69.6,
+        "tF": 157.2
       }
     },
     "sys": {
       "mac": "CCBA97C64580",
       "restart_required": false,
-      "time": "10:35",
-      "unixtime": 1779352517,
-      "last_sync_ts": 1779351886,
-      "uptime": 76672,
-      "ram_size": 344360,
-      "ram_free": 195216,
-      "ram_min_free": 170732,
+      "time": "13:38",
+      "unixtime": 1795955889,
+      "last_sync_ts": 1795954397,
+      "uptime": 920144,
+      "ram_size": 339340,
+      "ram_free": 147344,
+      "ram_min_free": 99752,
       "fs_size": 917504,
-      "fs_free": 454656,
-      "cfg_rev": 44,
+      "fs_free": 413696,
+      "cfg_rev": 52,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 13,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
-      },
+      "available_updates": {},
       "alt": {
         "Mini1PMG4ZB": {
           "name": "Shelly Mini 1 PM Gen4",
           "desc": "Shelly Mini 1 PM Gen4 with Zigbee",
-          "beta": {
-            "version": "2.0.0-beta1",
-            "build_id": "20260423-102603/2.0.0-beta1-g8c7700a"
-          },
           "stable": {
-            "version": "1.7.5",
-            "build_id": "20260311-095848/1.7.5-g9979d16"
+            "version": "2.2.1",
+            "build_id": "20261113-111619/2.2.1-gffa2ea1"
           }
         }
       },
       "reset_reason": 1,
-      "utc_offset": 7200
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.70.4",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -61,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -54,
       "sta_ip6": ["fe80::ceba:97ff:fec6:4580", "fd78:cbf8:4939:46e2:ceba:97ff:fec6:4580"]
     },
     "ws": {
@@ -245,7 +276,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 44,
+  "cfg_rev": 52,
   "offset": 0,
   "total": 0
 }

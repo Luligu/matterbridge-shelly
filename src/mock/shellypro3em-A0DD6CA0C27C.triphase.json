@@ -6,25 +6,25 @@
     "slot": 1,
     "model": "SPEM-003CEBEU",
     "gen": 2,
-    "fw_id": "20260311-095913/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261113-111620/2.2.1-gffa2ea1",
+    "ver": "2.2.1",
     "app": "Pro3EM",
     "auth_en": false,
     "auth_domain": null,
     "profile": "triphase",
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
     },
     "bthome": {},
     "cloud": {
-      "enable": false,
-      "server": "iot.shelly.cloud:6012/jrpc"
+      "enable": true,
+      "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
     },
     "em:0": {
       "id": 0,
@@ -33,7 +33,24 @@
       "phase_selector": "all",
       "monitor_phase_sequence": false,
       "ct_type": "120A",
-      "reverse": {}
+      "reverse": {},
+      "alarms": {
+        "a": {
+          "voltage": [null, null],
+          "current": [null, null],
+          "power": [null, null]
+        },
+        "b": {
+          "voltage": [null, null],
+          "current": [null, null],
+          "power": [null, null]
+        },
+        "c": {
+          "voltage": [null, null],
+          "current": [null, null],
+          "power": [null, null]
+        }
+      }
     },
     "emdata:0": {},
     "eth": {
@@ -44,6 +61,14 @@
       "netmask": null,
       "gw": null,
       "nameserver": null
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "modbus": {
       "enable": true
@@ -65,12 +90,14 @@
       "device": {
         "name": "3EM Pro",
         "mac": "A0DD6CA0C27C",
-        "fw_id": "20260311-095913/1.7.5-g9979d16",
+        "fw_id": "20261113-111620/2.2.1-gffa2ea1",
         "discoverable": true,
         "eco_mode": false,
         "profile": "triphase",
         "addon_type": null,
-        "sys_btn_toggle": true
+        "sys_btn_toggle": true,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -80,6 +107,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -94,7 +124,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 31
+      "cfg_rev": 39
     },
     "temperature:0": {
       "id": 0,
@@ -143,12 +173,12 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "a0:dd:6c:a0:c2:7e,p"
     },
+    "bthome": {},
     "cloud": {
-      "connected": false
+      "connected": true
     },
     "em:0": {
       "id": 0,
@@ -164,16 +194,16 @@
       "b_aprt_power": 0,
       "b_pf": 0,
       "b_freq": 0,
-      "c_current": 0.068,
-      "c_voltage": 232.7,
+      "c_current": 0.069,
+      "c_voltage": 234.1,
       "c_act_power": 6.8,
-      "c_aprt_power": 15.9,
-      "c_pf": 0.42,
+      "c_aprt_power": 16.2,
+      "c_pf": 0.44,
       "c_freq": 50,
       "n_current": null,
-      "total_current": 0.123,
-      "total_act_power": 6.78,
-      "total_aprt_power": 15.881,
+      "total_current": 0.124,
+      "total_act_power": 6.763,
+      "total_aprt_power": 16.183,
       "user_calibrated_phase": []
     },
     "emdata:0": {
@@ -182,14 +212,17 @@
       "a_total_act_ret_energy": 0,
       "b_total_act_energy": 0.01,
       "b_total_act_ret_energy": 0,
-      "c_total_act_energy": 45236.95,
+      "c_total_act_energy": 15611.62,
       "c_total_act_ret_energy": 0,
-      "total_act": 45236.97,
+      "total_act": 15611.63,
       "total_act_ret": 0
     },
     "eth": {
       "ip": null,
       "ip6": null
+    },
+    "infino:0": {
+      "id": 0
     },
     "modbus": {},
     "mqtt": {
@@ -198,39 +231,50 @@
     "sys": {
       "mac": "A0DD6CA0C27C",
       "restart_required": false,
-      "time": "13:19",
-      "unixtime": 1779362354,
-      "last_sync_ts": 1779362012,
-      "uptime": 3630829,
-      "ram_size": 244344,
-      "ram_free": 115368,
-      "ram_min_free": 78952,
+      "time": "13:38",
+      "unixtime": 1795955933,
+      "last_sync_ts": 1795955353,
+      "uptime": 1201725,
+      "ram_size": 262360,
+      "ram_free": 109176,
+      "ram_min_free": 68312,
       "fs_size": 524288,
-      "fs_free": 188416,
-      "cfg_rev": 31,
+      "fs_free": 90112,
+      "cfg_rev": 39,
       "kvs_rev": 0,
-      "schedule_rev": 8,
-      "webhook_rev": 6,
+      "schedule_rev": 11,
+      "webhook_rev": 8,
       "btrelay_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta2"
+      "available_updates": {},
+      "alt": {
+        "Pro3EMProAddon": {
+          "name": "Shelly Pro 3 EM",
+          "desc": "Pro 3 EM with Pro Sensor Addon",
+          "stable": {
+            "version": "2.2.1",
+            "build_id": "20261113-111622/2.2.1-gffa2ea1"
+          }
         }
       },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "temperature:0": {
       "id": 0,
-      "tC": 49.6,
-      "tF": 121.4
+      "tC": 45.6,
+      "tF": 114
     },
     "wifi": {
-      "sta_ip": "192.168.68.64",
+      "sta_ip": "192.168.68.50",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -55,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -56,
       "sta_ip6": ["fe80::a2dd:6cff:fea0:c27c", "fd78:cbf8:4939:46e2:a2dd:6cff:fea0:c27c"]
     },
     "ws": {
@@ -238,7 +282,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 31,
+  "cfg_rev": 39,
   "offset": 0,
   "total": 0
 }

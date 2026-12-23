@@ -3,19 +3,19 @@
     "name": "Dimmer 1PM Pro",
     "id": "shellyprodm1pm-34987a4957c4",
     "mac": "34987A4957C4",
-    "slot": 0,
+    "slot": 1,
     "model": "SPDM-001PE01EU",
     "gen": 2,
-    "fw_id": "20260311-095853/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150501/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "ProDimmerx",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": true,
       "rpc": {
         "enable": false
       }
@@ -64,6 +64,7 @@
       "auto_off": false,
       "auto_off_delay": 60,
       "transition_duration": 3,
+      "gamma": 1,
       "min_brightness_on_toggle": 3,
       "night_mode": {
         "enable": false,
@@ -71,13 +72,18 @@
         "active_between": []
       },
       "range_map": [0, 100],
-      "button_fade_rate": 3,
+      "warmup": {
+        "enable": false,
+        "time_ms": 50,
+        "brightness": 100
+      },
       "button_presets": {
         "button_doublepush": {
           "brightness": 100
         }
       },
       "in_mode": "dim",
+      "button_fade_rate": 3,
       "current_limit": 1.22,
       "power_limit": 230,
       "undervoltage_limit": 200,
@@ -100,9 +106,12 @@
       "device": {
         "name": "Dimmer 1PM Pro",
         "mac": "34987A4957C4",
-        "fw_id": "20260311-095853/1.7.5-g9979d16",
+        "fw_id": "20261109-150501/2.2.0-g7968dca",
         "discoverable": true,
-        "eco_mode": false
+        "eco_mode": false,
+        "addon_type": null,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -112,6 +121,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -126,7 +138,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 63
+      "cfg_rev": 67
     },
     "wifi": {
       "ap": {
@@ -169,7 +181,10 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "34:98:7a:49:57:c6,p",
+      "flags": ["advertising", "scanning"]
+    },
     "bthome": {},
     "cloud": {
       "connected": true
@@ -189,21 +204,22 @@
     "knx": {},
     "light:0": {
       "id": 0,
-      "source": "undervoltage",
+      "source": "init",
+      "tag": null,
       "output": false,
       "brightness": 4,
       "temperature": {
-        "tC": 38.7,
-        "tF": 101.7
+        "tC": 38.8,
+        "tF": 101.8
       },
       "aenergy": {
         "total": 398,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361800
+        "minute_ts": 1795954680
       },
       "apower": 0,
       "current": 0,
-      "voltage": 231.6
+      "voltage": 231.8
     },
     "mqtt": {
       "connected": false
@@ -211,35 +227,46 @@
     "sys": {
       "mac": "34987A4957C4",
       "restart_required": false,
-      "time": "13:10",
-      "unixtime": 1779361844,
-      "last_sync_ts": 1779361406,
-      "uptime": 3628194,
-      "ram_size": 261844,
-      "ram_free": 62804,
-      "ram_min_free": 28980,
-      "fs_size": 524288,
-      "fs_free": 167936,
-      "cfg_rev": 63,
+      "time": "13:18",
+      "unixtime": 1795954723,
+      "last_sync_ts": 1795954154,
+      "uptime": 930051,
+      "ram_size": 264716,
+      "ram_free": 65668,
+      "ram_min_free": 30500,
+      "fs_size": 917504,
+      "fs_free": 380928,
+      "cfg_rev": 67,
       "kvs_rev": 0,
       "schedule_rev": 3,
       "webhook_rev": 1,
-      "btrelay_rev": 138,
+      "btrelay_rev": 142,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta2"
+      "available_updates": {},
+      "alt": {
+        "ProDimmerxProAddon": {
+          "name": "Shelly Pro Dimmer",
+          "desc": "Pro Dimmer with Pro Sensor Addon",
+          "stable": {
+            "version": "2.2.0",
+            "build_id": "20261109-150501/2.2.0-g7968dca"
+          }
         }
       },
       "reset_reason": 3,
-      "utc_offset": 7200
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.82",
+      "sta_ip": "192.168.68.88",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -68,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -62,
       "sta_ip6": ["fe80::3698:7aff:fe49:57c4", "fd78:cbf8:4939:46e2:3698:7aff:fe49:57c4"]
     },
     "ws": {
@@ -255,16 +282,16 @@
         "battery": null,
         "packet_id": null,
         "last_updated_ts": null,
+        "key": false,
         "paired": false,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": null
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 200,
         "addr": "7c:c6:b6:58:b9:a0",
         "name": null,
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -274,28 +301,28 @@
         }
       },
       "attrs": {
-        "flags": 0,
-        "model_id": 0
+        "model_id": 7,
+        "model_idname": "SBBT-004CUS"
       }
     },
     {
       "key": "bthomedevice:201",
       "status": {
         "id": 201,
-        "rssi": -66,
-        "battery": 100,
-        "packet_id": 93,
-        "last_updated_ts": 1779361801,
+        "rssi": null,
+        "battery": null,
+        "packet_id": null,
+        "last_updated_ts": null,
+        "key": false,
         "paired": false,
         "rpc": false,
         "rsv": -1,
-        "fw_ver": "v1.0.22"
+        "fw_ver": "v1.0.23"
       },
       "config": {
         "id": 201,
         "addr": "7c:c6:b6:65:2d:87",
         "name": null,
-        "key": null,
         "meta": {
           "ui": {
             "view": "regular",
@@ -305,8 +332,8 @@
         }
       },
       "attrs": {
-        "flags": 0,
-        "model_id": 3
+        "model_id": 3,
+        "model_idname": "SBHT-003C"
       }
     },
     {
@@ -314,7 +341,7 @@
       "status": {
         "id": 200,
         "value": 100,
-        "last_updated_ts": 1764774039
+        "last_updated_ts": 1779380619
       },
       "config": {
         "id": 200,
@@ -389,8 +416,8 @@
       "key": "bthomesensor:205",
       "status": {
         "id": 205,
-        "value": 100,
-        "last_updated_ts": 1779361801
+        "value": 41,
+        "last_updated_ts": 1785238243
       },
       "config": {
         "id": 205,
@@ -405,8 +432,8 @@
       "key": "bthomesensor:206",
       "status": {
         "id": 206,
-        "value": 58,
-        "last_updated_ts": 1779361801
+        "value": 55,
+        "last_updated_ts": 1785238303
       },
       "config": {
         "id": 206,
@@ -421,8 +448,8 @@
       "key": "bthomesensor:207",
       "status": {
         "id": 207,
-        "value": 23.7,
-        "last_updated_ts": 1779361801
+        "value": 25.1,
+        "last_updated_ts": 1785238303
       },
       "config": {
         "id": 207,
@@ -453,7 +480,7 @@
       }
     }
   ],
-  "cfg_rev": 63,
+  "cfg_rev": 67,
   "offset": 0,
   "total": 11
 }

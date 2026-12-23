@@ -1,0 +1,242 @@
+{
+  "shelly": {
+    "name": "Kitchen Nespresso plug",
+    "id": "shellyazplug-543204662504",
+    "mac": "543204662504",
+    "slot": 1,
+    "model": "S3PL-10112EU",
+    "gen": 3,
+    "fw_id": "20261109-150314/2.2.0-g7968dca",
+    "ver": "2.2.0",
+    "app": "PlugAZ",
+    "auth_en": false,
+    "auth_domain": null,
+    "provision": "complete",
+    "enhanced_security": false
+  },
+  "settings": {
+    "ble": {
+      "rpc": {
+        "enable": false
+      }
+    },
+    "cloud": {
+      "enable": false,
+      "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
+    },
+    "mqtt": {
+      "enable": false,
+      "server": null,
+      "client_id": "shellyazplug-543204662504",
+      "user": null,
+      "ssl_ca": null,
+      "topic_prefix": "shellyazplug-543204662504",
+      "rpc_ntf": true,
+      "status_ntf": false,
+      "enable_rpc": true,
+      "enable_control": true
+    },
+    "plugs_ui": {
+      "leds": {
+        "mode": "power",
+        "colors": {
+          "switch:0": {
+            "on": {
+              "rgb": [0, 100, 0],
+              "brightness": 100
+            },
+            "off": {
+              "rgb": [100, 0, 0],
+              "brightness": 100
+            }
+          },
+          "power": {
+            "brightness": 100
+          }
+        },
+        "night_mode": {
+          "enable": true,
+          "brightness": 5,
+          "active_between": ["22:00", "08:00"]
+        }
+      },
+      "controls": {
+        "switch:0": {
+          "in_mode": "momentary"
+        }
+      }
+    },
+    "switch:0": {
+      "id": 0,
+      "name": null,
+      "initial_state": "restore_last",
+      "auto_on": false,
+      "auto_on_delay": 60,
+      "auto_off": false,
+      "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
+      "power_limit": 2500,
+      "voltage_limit": 280,
+      "autorecover_voltage_errors": false,
+      "current_limit": 12,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      }
+    },
+    "sys": {
+      "device": {
+        "name": "Kitchen Nespresso plug",
+        "mac": "543204662504",
+        "fw_id": "20261109-150314/2.2.0-g7968dca",
+        "discoverable": true,
+        "eco_mode": true,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
+      },
+      "location": null,
+      "debug": {
+        "level": 2,
+        "file_level": null,
+        "mqtt": {
+          "enable": false
+        },
+        "websocket": {
+          "enable": false
+        },
+        "file_log": {
+          "enable": false
+        },
+        "udp": {
+          "addr": null
+        }
+      },
+      "ui_data": {
+        "device_revision": "1-31"
+      },
+      "rpc_udp": {
+        "dst_addr": null,
+        "listen_port": null
+      },
+      "sntp": {
+        "server": "time.cloudflare.com"
+      },
+      "cfg_rev": 43
+    },
+    "wifi": {
+      "ap": {
+        "ssid": "",
+        "is_open": true,
+        "enable": false
+      },
+      "sta": {
+        "ssid": "",
+        "is_open": false,
+        "enable": true,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "sta1": {
+        "ssid": "",
+        "is_open": false,
+        "enable": true,
+        "ipv4mode": "dhcp",
+        "ip": null,
+        "netmask": null,
+        "gw": null,
+        "nameserver": null
+      },
+      "roam": {
+        "rssi_thr": -80,
+        "interval": 60
+      }
+    }
+  },
+  "status": {
+    "ble": {
+      "addr": "54:32:04:66:25:06,p",
+      "flags": ["advertising", "scanning"]
+    },
+    "cloud": {
+      "connected": false
+    },
+    "mqtt": {
+      "connected": false
+    },
+    "plugs_ui": {},
+    "switch:0": {
+      "id": 0,
+      "source": "init",
+      "tag": null,
+      "output": true,
+      "apower": 0,
+      "voltage": 235,
+      "freq": 49.9,
+      "current": 0,
+      "aenergy": {
+        "total": 38347.816,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955640
+      },
+      "ret_aenergy": {
+        "total": 0,
+        "by_minute": [0, 0, 0],
+        "minute_ts": 1795955640
+      },
+      "counts": {
+        "on_time": 11046330,
+        "on_time_rst_ts": 0,
+        "switch_on": 4,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 52799,
+        "on_above_thr_rst_ts": 0
+      },
+      "temperature": {
+        "tC": 39.7,
+        "tF": 103.5
+      }
+    },
+    "sys": {
+      "mac": "543204662504",
+      "restart_required": false,
+      "time": "13:34",
+      "unixtime": 1795955699,
+      "last_sync_ts": 1795955001,
+      "uptime": 1494552,
+      "ram_size": 275920,
+      "ram_free": 106068,
+      "ram_min_free": 64780,
+      "fs_size": 917504,
+      "fs_free": 446464,
+      "cfg_rev": 43,
+      "kvs_rev": 0,
+      "schedule_rev": 2,
+      "webhook_rev": 0,
+      "btrelay_rev": 13,
+      "available_updates": {},
+      "reset_reason": 3,
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
+    },
+    "wifi": {
+      "sta_ip": "192.168.68.83",
+      "status": "got ip",
+      "ssid": "",
+      "channel": 5,
+      "rssi": -75,
+      "bssid": "20:23:51:59:e7:ac",
+      "sta_ip6": ["fe80::5632:4ff:fe66:2504", "fd78:cbf8:4939:46e2:5632:4ff:fe66:2504"]
+    }
+  },
+  "components": [],
+  "cfg_rev": 43,
+  "offset": 0,
+  "total": 0
+}

@@ -62,7 +62,7 @@
     "coiot": {
       "enabled": true,
       "update_period": 3600,
-      "peer": "192.168.1.20:5683"
+      "peer": "192.168.69.110:5683"
     },
     "timezone": null,
     "lat": null,
@@ -71,11 +71,11 @@
     "tz_utc_offset": 3600,
     "tz_dst": false,
     "tz_dst_auto": true,
-    "time": "14:54",
+    "time": "13:35",
     "sleep_time": 0,
     "motion": {
       "sensitivity": 50,
-      "blind_time_minutes": 1,
+      "blind_time_minutes": 5,
       "pulse_count": 1,
       "operating_mode": 0,
       "enabled": true
@@ -104,8 +104,8 @@
     "wifi_sta": {
       "connected": true,
       "ssid": "",
-      "ip": "192.168.1.246",
-      "rssi": -55
+      "ip": "192.168.70.17",
+      "rssi": -27
     },
     "cloud": {
       "enabled": true,
@@ -114,36 +114,36 @@
     "mqtt": {
       "connected": false
     },
-    "time": "14:54",
-    "unixtime": 1741442047,
-    "serial": 3560,
+    "time": "13:35",
+    "unixtime": 1795955752,
+    "serial": 6657,
     "has_update": false,
     "mac": "8CF68108A6F5",
-    "cfg_changed_cnt": 5,
+    "cfg_changed_cnt": 19,
     "actions_stats": {
       "skipped": 0
     },
     "sleep_time": 0,
     "lux": {
-      "value": 93,
+      "value": 45,
       "illumination": "dark",
       "is_valid": true
     },
     "tmp": {
-      "value": 20.8,
+      "value": 20.9,
       "units": "C",
       "is_valid": true
     },
     "sensor": {
       "vibration": false,
       "motion": false,
-      "timestamp": 1741441731,
+      "timestamp": 1794764469,
       "active": true,
       "is_valid": true
     },
     "bat": {
-      "value": 99,
-      "voltage": 4.088
+      "value": 53,
+      "voltage": 3.546
     },
     "charger": false,
     "update": {
@@ -156,8 +156,8 @@
     "ram_total": 97280,
     "ram_free": 22728,
     "fs_size": 65536,
-    "fs_free": 59396,
-    "uptime": 4644261,
+    "fs_free": 59496,
+    "uptime": 8234234,
     "fw_info": {
       "device": "shellymotion2-8CF68108A6F5",
       "fw": "20240619-130804/v2.2.4@ee290818"

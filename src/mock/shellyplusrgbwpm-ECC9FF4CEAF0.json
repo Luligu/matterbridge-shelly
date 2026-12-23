@@ -6,17 +6,17 @@
     "slot": 0,
     "model": "SNDC-0D4P10WW",
     "gen": 2,
-    "fw_id": "20260311-095900/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150349/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "PlusRGBWPM",
     "auth_en": false,
     "auth_domain": null,
     "profile": "light",
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -73,13 +73,13 @@
         "active_between": []
       },
       "range_map": [0, 100],
-      "button_fade_rate": 3,
       "button_presets": {
         "button_doublepush": {
           "brightness": 100
         }
       },
-      "in_mode": "dim"
+      "in_mode": "dim",
+      "button_fade_rate": 3
     },
     "light:1": {
       "id": 1,
@@ -97,13 +97,13 @@
         "active_between": []
       },
       "range_map": [0, 100],
-      "button_fade_rate": 3,
       "button_presets": {
         "button_doublepush": {
           "brightness": 100
         }
       },
-      "in_mode": "dim"
+      "in_mode": "dim",
+      "button_fade_rate": 3
     },
     "light:2": {
       "id": 2,
@@ -121,13 +121,13 @@
         "active_between": []
       },
       "range_map": [0, 100],
-      "button_fade_rate": 3,
       "button_presets": {
         "button_doublepush": {
           "brightness": 100
         }
       },
-      "in_mode": "dim"
+      "in_mode": "dim",
+      "button_fade_rate": 3
     },
     "light:3": {
       "id": 3,
@@ -145,13 +145,13 @@
         "active_between": []
       },
       "range_map": [0, 100],
-      "button_fade_rate": 3,
       "button_presets": {
         "button_doublepush": {
           "brightness": 100
         }
       },
-      "in_mode": "dim"
+      "in_mode": "dim",
+      "button_fade_rate": 3
     },
     "mqtt": {
       "enable": false,
@@ -173,11 +173,12 @@
       "device": {
         "name": "RGBW PM Plus White",
         "mac": "ECC9FF4CEAF0",
-        "fw_id": "20260311-095900/1.7.5-g9979d16",
+        "fw_id": "20261109-150349/2.2.0-g7968dca",
         "discoverable": true,
-        "eco_mode": false,
         "profile": "light",
-        "addon_type": null
+        "addon_type": null,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -201,7 +202,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 37
+      "cfg_rev": 41
     },
     "wifi": {
       "ap": {
@@ -244,7 +245,9 @@
     }
   },
   "status": {
-    "ble": {},
+    "ble": {
+      "addr": "ec:c9:ff:4c:ea:f2,p"
+    },
     "cloud": {
       "connected": true
     },
@@ -267,11 +270,12 @@
     "light:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "output": false,
       "brightness": 1,
       "temperature": {
-        "tC": 58.8,
-        "tF": 137.8
+        "tC": 54.3,
+        "tF": 129.8
       },
       "voltage": 12.4,
       "flags": ["no_load"]
@@ -279,11 +283,12 @@
     "light:1": {
       "id": 1,
       "source": "init",
+      "tag": null,
       "output": false,
       "brightness": 1,
       "temperature": {
-        "tC": 58.8,
-        "tF": 137.8
+        "tC": 54.3,
+        "tF": 129.8
       },
       "voltage": 12.4,
       "flags": ["no_load"]
@@ -291,11 +296,12 @@
     "light:2": {
       "id": 2,
       "source": "init",
+      "tag": null,
       "output": false,
       "brightness": 1,
       "temperature": {
-        "tC": 58.8,
-        "tF": 137.8
+        "tC": 54.3,
+        "tF": 129.8
       },
       "voltage": 12.4,
       "flags": ["no_load"]
@@ -303,11 +309,12 @@
     "light:3": {
       "id": 3,
       "source": "init",
+      "tag": null,
       "output": false,
       "brightness": 1,
       "temperature": {
-        "tC": 58.8,
-        "tF": 137.8
+        "tC": 54.3,
+        "tF": 129.8
       },
       "voltage": 12.4,
       "flags": ["no_load"]
@@ -319,41 +326,37 @@
     "sys": {
       "mac": "ECC9FF4CEAF0",
       "restart_required": false,
-      "time": "13:03",
-      "unixtime": 1779361423,
-      "last_sync_ts": 1779360480,
-      "uptime": 87921,
-      "ram_size": 248908,
-      "ram_free": 113748,
-      "ram_min_free": 92092,
+      "time": "13:26",
+      "unixtime": 1795955184,
+      "last_sync_ts": 1795954000,
+      "uptime": 1200938,
+      "ram_size": 267672,
+      "ram_free": 126664,
+      "ram_min_free": 93260,
       "fs_size": 393216,
-      "fs_free": 102400,
-      "cfg_rev": 37,
+      "fs_free": 57344,
+      "cfg_rev": 41,
       "kvs_rev": 0,
       "schedule_rev": 5,
       "webhook_rev": 3,
-      "btrelay_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta1"
-        }
-      },
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "available_updates": {},
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.90",
+      "sta_ip": "192.168.68.80",
       "status": "got ip",
       "ssid": "",
-      "bssid": "20:23:51:59:e7:ac",
-      "rssi": -56
+      "channel": 5,
+      "rssi": -53,
+      "bssid": "20:23:51:59:e7:ac"
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 37,
+  "cfg_rev": 41,
   "offset": 0,
   "total": 0
 }

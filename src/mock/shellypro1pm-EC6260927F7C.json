@@ -6,16 +6,16 @@
     "slot": 1,
     "model": "SPSW-201PE16EU",
     "gen": 2,
-    "fw_id": "20260311-095856/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261109-150420/2.2.0-g7968dca",
+    "ver": "2.2.0",
     "app": "Pro1PM",
     "auth_en": false,
     "auth_domain": null,
-    "provision": "complete"
+    "provision": "complete",
+    "enhanced_security": false
   },
   "settings": {
     "ble": {
-      "enable": false,
       "rpc": {
         "enable": false
       }
@@ -33,6 +33,14 @@
       "netmask": null,
       "gw": null,
       "nameserver": null
+    },
+    "infino:0": {
+      "id": 0,
+      "enable": false,
+      "udp_addr": "",
+      "udp_port": 0,
+      "period_ms": 1000,
+      "valid_until": 0
     },
     "input:0": {
       "id": 0,
@@ -78,22 +86,31 @@
       "auto_on_delay": 60,
       "auto_off": false,
       "auto_off_delay": 60,
+      "power_restore_delay_enable": false,
+      "power_restore_delay": 60,
       "power_limit": 4480,
       "voltage_limit": 280,
       "undervoltage_limit": 0,
       "autorecover_voltage_errors": false,
       "current_limit": 16,
       "reverse": false,
+      "counts": {
+        "enable": true,
+        "power_thr": 100
+      },
       "input_id": 0
     },
     "sys": {
       "device": {
         "name": "1PM Pro II",
         "mac": "EC6260927F7C",
-        "fw_id": "20260311-095856/1.7.5-g9979d16",
+        "fw_id": "20261109-150420/2.2.0-g7968dca",
         "discoverable": true,
         "eco_mode": false,
-        "sys_btn_toggle": true
+        "addon_type": null,
+        "sys_btn_toggle": true,
+        "tls_check_cert_validity_time": true,
+        "enhanced_security": false
       },
       "location": null,
       "debug": {
@@ -103,6 +120,9 @@
           "enable": false
         },
         "websocket": {
+          "enable": false
+        },
+        "file_log": {
           "enable": false
         },
         "udp": {
@@ -117,7 +137,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 37
+      "cfg_rev": 42
     },
     "wifi": {
       "ap": {
@@ -160,16 +180,20 @@
     }
   },
   "status": {
-    "ble": {},
-    "bthome": {
-      "errors": ["bluetooth_disabled"]
+    "ble": {
+      "addr": "ec:62:60:92:7f:7e,p",
+      "flags": ["advertising", "scanning"]
     },
+    "bthome": {},
     "cloud": {
       "connected": true
     },
     "eth": {
       "ip": null,
       "ip6": null
+    },
+    "infino:0": {
+      "id": 0
     },
     "input:0": {
       "id": 0,
@@ -186,59 +210,79 @@
     "switch:0": {
       "id": 0,
       "source": "init",
+      "tag": null,
       "output": true,
-      "apower": 7,
-      "voltage": 233.6,
+      "apower": 6.9,
+      "voltage": 234.1,
       "freq": 50,
       "current": 0.063,
       "pf": 0.48,
       "aenergy": {
-        "total": 102880.494,
-        "by_minute": [126.025, 126.072, 125.868],
-        "minute_ts": 1779361320
+        "total": 119713.937,
+        "by_minute": [125.743, 125.727, 125.79],
+        "minute_ts": 1795955940
       },
       "ret_aenergy": {
         "total": 5123,
         "by_minute": [0, 0, 0],
-        "minute_ts": 1779361320
+        "minute_ts": 1795955940
+      },
+      "counts": {
+        "on_time": 2229450,
+        "on_time_rst_ts": 0,
+        "switch_on": 5,
+        "switch_on_rst_ts": 0,
+        "on_above_thr": 0,
+        "on_above_thr_rst_ts": 0
       },
       "temperature": {
-        "tC": 49.7,
-        "tF": 121.4
+        "tC": 48.7,
+        "tF": 119.7
       }
     },
     "sys": {
       "mac": "EC6260927F7C",
       "restart_required": false,
-      "time": "13:02",
-      "unixtime": 1779361343,
-      "last_sync_ts": 1779359654,
-      "uptime": 3629968,
-      "ram_size": 247688,
-      "ram_free": 102076,
-      "ram_min_free": 69848,
-      "fs_size": 524288,
-      "fs_free": 196608,
-      "cfg_rev": 37,
+      "time": "13:39",
+      "unixtime": 1795955989,
+      "last_sync_ts": 1795955280,
+      "uptime": 1194909,
+      "ram_size": 265100,
+      "ram_free": 80344,
+      "ram_min_free": 41968,
+      "fs_size": 917504,
+      "fs_free": 393216,
+      "cfg_rev": 42,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
-      "btrelay_rev": 0,
+      "btrelay_rev": 4,
       "bthc_rev": 0,
-      "available_updates": {
-        "beta": {
-          "version": "2.0.0-beta2"
+      "available_updates": {},
+      "alt": {
+        "Pro1PMProAddon": {
+          "name": "Shelly Pro 1 PM",
+          "desc": "Pro 1 PM with Pro Sensor Addon",
+          "stable": {
+            "version": "2.2.0",
+            "build_id": "20261109-150424/2.2.0-g7968dca"
+          }
         }
       },
       "reset_reason": 3,
-      "utc_offset": 7200
+      "backup": {},
+      "default_config": {
+        "exists": false
+      },
+      "utc_offset": 3600
     },
     "wifi": {
       "sta_ip": "192.168.68.73",
       "status": "got ip",
       "ssid": "",
+      "channel": 5,
+      "rssi": -67,
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -59,
       "sta_ip6": ["fe80::ee62:60ff:fe92:7f7c", "fd78:cbf8:4939:46e2:ee62:60ff:fe92:7f7c"]
     },
     "ws": {
@@ -246,7 +290,7 @@
     }
   },
   "components": [],
-  "cfg_rev": 37,
+  "cfg_rev": 42,
   "offset": 0,
   "total": 0
 }

@@ -1,13 +1,13 @@
 {
   "shelly": {
-    "name": "PlugS Plus",
+    "name": "Guest room Shelly main plug",
     "id": "shellyplusplugs-e86beaeaa000",
     "mac": "E86BEAEAA000",
-    "slot": 1,
+    "slot": 0,
     "model": "SNPL-00112EU",
     "gen": 2,
-    "fw_id": "20260311-095859/1.7.5-g9979d16",
-    "ver": "1.7.5",
+    "fw_id": "20261026-143006/1.7.6-g01e9e18",
+    "ver": "1.7.6",
     "app": "PlusPlugS",
     "auth_en": false,
     "auth_domain": null,
@@ -21,8 +21,8 @@
       }
     },
     "cloud": {
-      "enable": true,
-      "server": "shelly-103-eu.shelly.cloud:6022/jrpc"
+      "enable": false,
+      "server": "iot.shelly.cloud:6012/jrpc"
     },
     "mqtt": {
       "enable": false,
@@ -56,9 +56,9 @@
           }
         },
         "night_mode": {
-          "enable": true,
-          "brightness": 5,
-          "active_between": ["22:00", "08:00"]
+          "enable": false,
+          "brightness": 100,
+          "active_between": []
         }
       },
       "controls": {
@@ -69,8 +69,8 @@
     },
     "switch:0": {
       "id": 0,
-      "name": "PlugS Plus Output",
-      "initial_state": "restore_last",
+      "name": null,
+      "initial_state": "off",
       "auto_on": false,
       "auto_on_delay": 60,
       "auto_off": false,
@@ -81,9 +81,9 @@
     },
     "sys": {
       "device": {
-        "name": "PlugS Plus",
+        "name": "Guest room Shelly main plug",
         "mac": "E86BEAEAA000",
-        "fw_id": "20260311-095859/1.7.5-g9979d16",
+        "fw_id": "20261026-143006/1.7.6-g01e9e18",
         "discoverable": true,
         "eco_mode": false
       },
@@ -109,7 +109,7 @@
       "sntp": {
         "server": "time.cloudflare.com"
       },
-      "cfg_rev": 32
+      "cfg_rev": 7
     },
     "wifi": {
       "ap": {
@@ -132,8 +132,8 @@
       },
       "sta1": {
         "ssid": "",
-        "is_open": false,
-        "enable": true,
+        "is_open": true,
+        "enable": false,
         "ipv4mode": "dhcp",
         "ip": null,
         "netmask": null,
@@ -154,7 +154,7 @@
   "status": {
     "ble": {},
     "cloud": {
-      "connected": true
+      "connected": false
     },
     "mqtt": {
       "connected": false
@@ -162,55 +162,55 @@
     "plugs_ui": {},
     "switch:0": {
       "id": 0,
-      "source": "init",
+      "source": "button",
       "output": true,
-      "apower": 36.7,
-      "voltage": 232.1,
-      "current": 0.307,
+      "apower": 37.1,
+      "voltage": 233.4,
+      "current": 0.316,
       "aenergy": {
-        "total": 499599.717,
-        "by_minute": [618.451, 618.897, 619.342],
-        "minute_ts": 1779362280
+        "total": 593657.011,
+        "by_minute": [623.352, 622.461, 623.798],
+        "minute_ts": 1795955820
       },
       "temperature": {
-        "tC": 45.5,
-        "tF": 113.9
+        "tC": 39.2,
+        "tF": 102.5
       }
     },
     "sys": {
       "mac": "E86BEAEAA000",
       "restart_required": false,
-      "time": "13:18",
-      "unixtime": 1779362334,
-      "last_sync_ts": 1779360798,
-      "uptime": 6048064,
-      "ram_size": 250476,
-      "ram_free": 128120,
-      "ram_min_free": 104288,
+      "time": "13:37",
+      "unixtime": 1795955869,
+      "last_sync_ts": 1795954253,
+      "uptime": 2159969,
+      "ram_size": 250624,
+      "ram_free": 135404,
+      "ram_min_free": 100232,
       "fs_size": 393216,
-      "fs_free": 106496,
-      "cfg_rev": 32,
+      "fs_free": 114688,
+      "cfg_rev": 7,
       "kvs_rev": 0,
       "schedule_rev": 1,
       "webhook_rev": 0,
       "btrelay_rev": 0,
       "available_updates": {},
-      "reset_reason": 3,
-      "utc_offset": 7200
+      "reset_reason": 1,
+      "utc_offset": 3600
     },
     "wifi": {
-      "sta_ip": "192.168.68.80",
+      "sta_ip": "192.168.68.78",
       "status": "got ip",
       "ssid": "",
       "bssid": "20:23:51:59:e7:ac",
-      "rssi": -55
+      "rssi": -59
     },
     "ws": {
       "connected": false
     }
   },
   "components": [],
-  "cfg_rev": 32,
+  "cfg_rev": 7,
   "offset": 0,
   "total": 0
 }

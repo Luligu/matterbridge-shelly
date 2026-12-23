@@ -9,7 +9,7 @@ import { flushAsync } from 'matterbridge/test-utils';
 import { HOMEDIR, setupTest } from 'matterbridge/test-utils/vitest';
 import { getMacAddress, wait, waiter } from 'matterbridge/utils';
 
-import { CoapServer } from '../src/coapServer.js';
+import { CoiotServer } from '../src/coiotServer.js';
 import { Shelly } from '../src/shelly.js';
 import { isCoverComponent, isLightComponent, isSwitchComponent } from '../src/shellyComponent.js';
 import { ShellyDevice } from '../src/shellyDevice.js';
@@ -29,9 +29,9 @@ describe('Shellies', () => {
   const firmwareGen2 = '1.7.1-gd336f31';
   const address = ['*c4:cb:76:b3:cd:1f', '*00:15:5d:58:f3:aa'];
 
-  const coapServerStartSpy = vi.spyOn(CoapServer.prototype, 'start');
-  const coapServerStopSpy = vi.spyOn(CoapServer.prototype, 'stop');
-  const coapServerRegisterDeviceSpy = vi.spyOn(CoapServer.prototype, 'registerDevice');
+  const coapServerStartSpy = vi.spyOn(CoiotServer.prototype, 'start');
+  const coapServerStopSpy = vi.spyOn(CoiotServer.prototype, 'stop');
+  const coapServerRegisterDeviceSpy = vi.spyOn(CoiotServer.prototype, 'registerDevice');
 
   beforeAll(async () => {
     shelly.dataPath = HOMEDIR;
@@ -220,23 +220,23 @@ describe('Shellies', () => {
   }, 30000);
 
   test('Create a gen 1 shellybulbduo device and send commands', async () => {
-    device = await ShellyDevice.create(shelly, log, '192.168.70.25');
+    device = await ShellyDevice.create(shelly, log, '192.168.68.87');
     expect(device).not.toBeUndefined();
     if (!device) return;
     await shelly.addDevice(device);
 
-    expect(device.host).toBe('192.168.70.25');
-    expect(device.mac).toBe('3494546E58F3');
+    expect(device.host).toBe('192.168.68.87');
+    expect(device.mac).toBe('3494546BA551');
     expect(device.profile).toBe(undefined);
     expect(device.model).toBe('SHBDUO-1');
-    expect(device.id).toBe('shellybulbduo-3494546E58F3');
+    expect(device.id).toBe('shellybulbduo-3494546BA551');
     expect(device.firmware).toBe(firmwareGen1);
     expect(device.auth).toBe(false);
     expect(device.gen).toBe(1);
     expect(device.hasUpdate).toBe(false);
     expect(device.username).toBe('admin');
     expect(device.password).toBe('tango');
-    expect(device.name).toBe('Duo Gen1');
+    expect(device.name).toBe('Duo gen1');
 
     await device.fetchUpdate();
 

@@ -1,6 +1,6 @@
 {
   "name": "matterbridge-shelly",
-  "version": "2.8.3",
+  "version": "2.9.0",
   "description": "Matterbridge shelly plugin",
   "author": "https://github.com/Luligu",
   "homepage": "https://www.npmjs.com/package/matterbridge-shelly",
@@ -8,6 +8,12 @@
   "type": "module",
   "main": "dist/module.js",
   "types": "dist/module.d.ts",
+  "bin": {
+    "shelly-coiot": "./bin/shelly-coiot.js",
+    "shelly-lnm": "./bin/shelly-lnm.js",
+    "shelly-mdns": "./bin/shelly-mdns.js",
+    "shelly-udp": "./bin/shelly-udp.js"
+  },
   "exports": {
     ".": {
       "import": "./dist/module.js",
@@ -76,9 +82,9 @@
     "publish": false,
     "coverage": {
       "lines": 90,
-      "functions": 80,
-      "branches": 80,
-      "statements": 80
+      "functions": 90,
+      "branches": 90,
+      "statements": 90
     },
     "ignore": {
       "git": [
@@ -108,7 +114,7 @@
     "test": "vitest run",
     "test:watch": "vitest watch",
     "test:verbose": "vitest run --reporter verbose",
-    "test:coverage": "vitest run --coverage --coverage.thresholds.statements=80 --coverage.thresholds.branches=80 --coverage.thresholds.lines=90 --coverage.thresholds.functions=80",
+    "test:coverage": "vitest run --coverage --coverage.thresholds.statements=90 --coverage.thresholds.branches=90 --coverage.thresholds.lines=90 --coverage.thresholds.functions=90",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "format": "oxfmt",
@@ -121,21 +127,18 @@
     "prepublishOnly": "npm run cleanBuildProduction && node scripts/prepublish-clean.mjs && npm install --no-fund --no-audit --omit=dev && npm shrinkwrap --omit=dev"
   },
   "dependencies": {
-    "coap": "1.6.0",
-    "multicast-dns": "7.2.5",
     "node-ansi-logger": "3.3.3",
     "node-persist-manager": "2.1.3",
-    "ws": "8.23.1"
+    "ws": "8.23.4"
   },
   "devDependencies": {
-    "@types/multicast-dns": "7.2.4",
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/ws": "8.18.2",
     "@vitest/coverage-v8": "5.1.2",
-    "oxfmt": "0.80.0",
-    "oxlint": "1.95.0",
-    "oxlint-tsgolint": "7.0.2009",
-    "typescript": "7.0.2",
+    "oxfmt": "0.84.0",
+    "oxlint": "1.99.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "typescript": "7.1.2",
     "vitest": "5.1.2"
   }
 }

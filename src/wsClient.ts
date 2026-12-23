@@ -127,6 +127,7 @@ export class WsClient extends EventEmitter<WsClientEvent> {
   private wsDeviceId: string;
   private wsUrl;
   private wsPort;
+  // oxlint-disable-next-line no-unused-private-class-members
   private auth = false;
   private password;
   private caBundlePath: string;

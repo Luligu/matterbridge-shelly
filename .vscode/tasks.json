@@ -351,6 +351,46 @@
       "problemMatcher": []
     },
     {
+      "label": "Test: UdpMonitor",
+      "type": "shell",
+      "command": "npx",
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/udpMonitor.ts", "vitest/udpMonitor.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: CoiotMonitor",
+      "type": "shell",
+      "command": "npm",
+      "args": ["run", "test", "--", "--coverage", "--coverage.include=src/coiotMonitor.ts", "vitest/coiotMonitor.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: LnmMonitor",
+      "type": "shell",
+      "command": "npx",
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/lnmMonitor.ts", "vitest/lnmMonitor.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: MdnsMonitor",
+      "type": "shell",
+      "command": "npx",
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/mdnsMonitor.ts", "vitest/mdnsMonitor.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
+      "label": "Test: LnmServer",
+      "type": "shell",
+      "command": "npx",
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/lnmServer.ts", "vitest/lnmServer.test.ts"],
+      "group": { "kind": "test", "isDefault": false },
+      "problemMatcher": []
+    },
+    {
       "label": "Test: ShellyComponent",
       "type": "shell",
       "command": "npx",
@@ -392,10 +432,10 @@
       "problemMatcher": []
     },
     {
-      "label": "Test: CoapServer",
+      "label": "Test: CoiotServer",
       "type": "shell",
       "command": "npx",
-      "args": ["vitest", "run", "--coverage", "--coverage.include=src/coapServer.ts", "vitest/coapServer.test.ts"],
+      "args": ["vitest", "run", "--coverage", "--coverage.include=src/coiotServer.ts", "vitest/coiotServer.test.ts"],
       "group": { "kind": "test", "isDefault": false },
       "problemMatcher": []
     },

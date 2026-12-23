@@ -52,7 +52,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=Plus2PM", "ver=1.7.5"]
+      "data": ["gen=2", "app=Plus2PM", "ver=1.7.6"]
     },
     {
       "name": "ShellyPlus2PM-30C922810DA0.local",
@@ -81,7 +81,7 @@
       "ttl": 120,
       "class": "IN",
       "flush": false,
-      "data": ["gen=2", "app=Plus2PM", "ver=1.7.5"]
+      "data": ["gen=2", "app=Plus2PM", "ver=1.7.6"]
     },
     {
       "name": "Bedroom-Shutter.local",
