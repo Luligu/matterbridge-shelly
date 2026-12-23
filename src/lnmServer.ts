@@ -151,11 +151,12 @@ function isLnmIdResult(value: unknown): value is LnmIdResult {
 }
 
 /**
- * Receives Shelly Local Network Messaging status and event datagrams.
+ * Receives Shelly Local Network Messaging status, event and RPC call datagrams, and sends multicast RPC calls.
  *
  * Configure a device's LNM instance with the same multicast address and port and enable
- * TX for the desired components. LNM is a preview protocol; this listener supports
- * version 0, payload type 1, but does not send multicast RPC commands.
+ * TX for the desired components. LNM is a preview protocol; this class supports version 0
+ * and receives payload types 1 (status and events) and 2 (RPC calls). Use
+ * {@link LnmServer.sendCall} to send a payload type 2 RPC call to the multicast group.
  *
  * @see https://shelly-api-docs.shelly.cloud/gen2/DynamicComponents/LNM/
  */

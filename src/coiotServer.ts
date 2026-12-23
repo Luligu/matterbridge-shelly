@@ -214,7 +214,8 @@ export class CoiotServer extends EventEmitter<CoiotServerEvents> {
   }
 
   /**
-   * Queries the CoIoT multicast group for device description and parses every response received within the timeout.
+   * Queries the CoIoT multicast group for device description and parses the responses of the registered devices received within the timeout.
+   * Responses from devices not registered with {@link CoiotServer.registerDevice} are not parsed.
    * The request is sent from the CoIoT server socket: the server must be ready.
    *
    * @param {number} timeout - Time in seconds to collect responses.
@@ -225,7 +226,8 @@ export class CoiotServer extends EventEmitter<CoiotServerEvents> {
   }
 
   /**
-   * Queries the CoIoT multicast group for device status and parses every response received within the timeout.
+   * Queries the CoIoT multicast group for device status and parses the responses of the registered devices received within the timeout.
+   * Responses from devices not registered with {@link CoiotServer.registerDevice} are not parsed.
    * The request is sent from the CoIoT server socket: the server must be ready.
    *
    * @param {number} timeout - Time in seconds to collect responses.
